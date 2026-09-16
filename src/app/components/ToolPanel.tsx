@@ -1,6 +1,7 @@
 import type { Tool } from '@/app/store';
 import { ScrollArea } from '@/app/components/ui';
 import { LibraryPanel } from '@/app/features/library/LibraryPanel';
+import { TextMaskPanel } from '@/app/features/mask-text/TextMaskPanel';
 
 const TITLES: Record<Tool, { title: string; blurb: string }> = {
   library: { title: 'Library', blurb: 'Patterns and masks you can reuse.' },
@@ -19,6 +20,17 @@ function ComingSoon({ what }: { what: string }) {
   );
 }
 
+function Body({ tool }: { tool: Tool }) {
+  switch (tool) {
+    case 'library':
+      return <LibraryPanel />;
+    case 'text':
+      return <TextMaskPanel />;
+    default:
+      return <ComingSoon what={TITLES[tool].title} />;
+  }
+}
+
 export function ToolPanel({ tool }: { tool: Tool }) {
   const { title, blurb } = TITLES[tool];
   return (
@@ -27,7 +39,9 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <h2 className="text-sm font-semibold">{title}</h2>
         <p className="text-xs text-muted">{blurb}</p>
       </div>
-      <ScrollArea className="min-h-0 flex-1">{tool === 'library' ? <LibraryPanel /> : <ComingSoon what={title} />}</ScrollArea>
+      <ScrollArea className="min-h-0 flex-1">
+        <Body tool={tool} />
+      </ScrollArea>
     </>
   );
 }
