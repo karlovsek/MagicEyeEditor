@@ -3,7 +3,8 @@ import type { MaskSlice } from './maskSlice';
 import type { RenderSlice } from './renderSlice';
 import type { UiSlice } from './uiSlice';
 import type { SettingsSlice } from './settingsSlice';
+import type { LibrarySlice } from './librarySlice';
 
-export type AppState = MaskSlice & RenderSlice & UiSlice & SettingsSlice;
+export type AppState = MaskSlice & RenderSlice & UiSlice & SettingsSlice & LibrarySlice;
 
 export type SliceCreator<T> = StateCreator<AppState, [], [], T>;

@@ -1,9 +1,9 @@
 import type { Tool } from '@/app/store';
 import { ScrollArea } from '@/app/components/ui';
-import { SampleMasks } from '@/app/features/library/SampleMasks';
+import { LibraryPanel } from '@/app/features/library/LibraryPanel';
 
 const TITLES: Record<Tool, { title: string; blurb: string }> = {
-  library: { title: 'Library', blurb: 'Masks and patterns you can reuse.' },
+  library: { title: 'Library', blurb: 'Patterns and masks you can reuse.' },
   text: { title: 'Text', blurb: 'Turn words into a raised mask.' },
   draw: { title: 'Draw', blurb: 'Paint depth directly with brushes and shapes.' },
   obj: { title: '3D model', blurb: 'Import a Wavefront OBJ and bake its depth.' },
@@ -27,9 +27,7 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <h2 className="text-sm font-semibold">{title}</h2>
         <p className="text-xs text-muted">{blurb}</p>
       </div>
-      <ScrollArea className="min-h-0 flex-1">
-        {tool === 'library' ? <SampleMasks /> : <ComingSoon what={title} />}
-      </ScrollArea>
+      <ScrollArea className="min-h-0 flex-1">{tool === 'library' ? <LibraryPanel /> : <ComingSoon what={title} />}</ScrollArea>
     </>
   );
 }

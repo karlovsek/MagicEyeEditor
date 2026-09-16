@@ -10,10 +10,17 @@ import { RenderPanel } from './features/render/RenderPanel';
 export default function App() {
   const requestPreview = useStore((s) => s.requestPreview);
   const initDb = useStore((s) => s.initDb);
+  const importBundled = useStore((s) => s.importBundled);
   useEffect(() => {
     requestPreview();
-    void initDb();
-  }, [requestPreview, initDb]);
+    let cancelled = false;
+    void initDb().then(() => {
+      if (!cancelled && useStore.getState().dbStatus === 'ready') return importBundled();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestPreview, initDb, importBundled]);
 
   return (
     <TooltipProvider>
