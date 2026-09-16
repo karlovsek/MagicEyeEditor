@@ -29,6 +29,26 @@ fetched.
   restore them), JPEG, 8-bit mask PNG, 16-bit depth PNG, pattern PNG, and the whole library as a
   `.sqlite` file that can be imported on another machine.
 
+## How to see the image
+
+1. Keep the preview at **100 %** (the toggle in the top-right corner of the workspace, or press
+   `1`). The defaults are tuned for a screen at that zoom: the background texture repeats every
+   120 px, about 3 cm, and the nearest points shift by 15 px between the eyes. Shrinking the
+   preview to fit the window makes the repeat smaller and the image harder to fuse.
+2. Start with the bundled **sphere** mask and the **Colour noise** pattern, which the app loads on
+   first run. Big, smooth shapes are far easier than text or fine detail.
+3. **Wall-eyed** (the default, and how Magic Eye books work): relax your gaze as if looking
+   *through* the screen at something far away. The two alignment dots above the image drift apart
+   and become three; when the middle one is steady, look down without refocusing and the sphere
+   pops out of the page.
+4. **Cross-eyed**: focus on a point in front of the screen instead (a fingertip halfway to the
+   screen helps), until the dots become three. Switch *Technique* to Cross-eyed for this. Depth is
+   mirrored between the two techniques, so an image made for one looks inside-out with the other:
+   a wall-eyed sphere viewed cross-eyed becomes a dent.
+5. If it will not fuse, pick the **Subtle** preset, or move the depth range's upper thumb down. The
+   depth-range hint shows the disparity as a percentage of the repeat; under about 15 % is easy,
+   the *Deeper* preset's 20 % takes practice.
+
 ## Getting started
 
 ```bash

@@ -31,11 +31,30 @@ export function assetUrl(path: string): string {
   return new URL(path, document.baseURI).toString();
 }
 
+let manifestPromise: Promise<Manifest | null> | null = null;
+
 export async function loadManifest(): Promise<Manifest | null> {
-  const res = await fetch(assetUrl('assets/manifest.json'), { cache: 'no-cache' });
-  if (!res.ok) return null;
-  return (await res.json()) as Manifest;
+  if (!manifestPromise) {
+    manifestPromise = (async () => {
+      const res = await fetch(assetUrl('assets/manifest.json'), { cache: 'no-cache' });
+      if (!res.ok) return null;
+      return (await res.json()) as Manifest;
+    })().catch((e) => {
+      manifestPromise = null;
+      throw e;
+    });
+  }
+  return manifestPromise;
 }
+
+/** Looks up a bundled asset by its manifest id (library ids are generated, so callers match by hash). */
+export async function findManifestEntry(id: string): Promise<ManifestEntry | null> {
+  const manifest = await loadManifest();
+  return manifest?.entries.find((e) => e.id === id) ?? null;
+}
+
+/** Manifest id of the pattern applied on first run when the texture mode is `pattern`. */
+export const DEFAULT_PATTERN_ID = 'sample-p-colour-noise';
 
 /**
  * Copies the bundled manifest assets into the library once per manifest version.

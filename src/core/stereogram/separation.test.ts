@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { eyeSeparationPx, separation } from './separation';
+import { eyeSeparationPx, separation, viewingInfo } from './separation';
+import { DEFAULT_PARAMS } from './types';
 
 describe('separation', () => {
   it('computes E = 180 px for 72 dpi and 2.5 inch eye separation', () => {
@@ -20,5 +21,23 @@ describe('separation', () => {
       expect(s).toBeLessThanOrEqual(prev);
       prev = s;
     }
+  });
+});
+
+describe('viewingInfo', () => {
+  it('describes the defaults as a 120 px repeat with 12.5 % disparity', () => {
+    const v = viewingInfo(DEFAULT_PARAMS);
+    expect(v.repeatPx).toBe(120);
+    expect(v.nearPx).toBe(105);
+    expect(v.disparityPx).toBe(15);
+    expect(v.disparityRatio).toBeCloseTo(0.125, 5);
+    expect(v.repeatCm).toBeCloseTo(3.175, 3);
+  });
+
+  it('keeps the physical repeat when dpi changes', () => {
+    const screen = viewingInfo(DEFAULT_PARAMS);
+    const print = viewingInfo({ ...DEFAULT_PARAMS, dpi: 300 });
+    expect(print.repeatPx).toBe(375);
+    expect(print.repeatCm).toBeCloseTo(screen.repeatCm, 2);
   });
 });

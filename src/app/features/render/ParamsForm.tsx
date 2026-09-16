@@ -2,7 +2,7 @@ import { Dices } from 'lucide-react';
 import { Button, Field, NumberInput, Section, Segmented, SimpleSelect, Slider, SwitchRow } from '@/app/components/ui';
 import { useStore } from '@/app/store';
 import type { FitMode } from '@/core/mask/resize';
-import type { RenderMode, Viewing } from '@/core/stereogram';
+import { viewingInfo, type RenderMode, type Viewing } from '@/core/stereogram';
 
 const SIZE_PRESETS = [
   { value: '800x600', label: '800 × 600' },
@@ -28,6 +28,7 @@ export function ParamsForm() {
   const sizeKey = `${params.width}x${params.height}`;
   const sizePreset = SIZE_PRESETS.some((p) => p.value === sizeKey) ? sizeKey : 'custom';
   const rd = params.randomDot;
+  const info = viewingInfo(params);
 
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -58,13 +59,16 @@ export function ParamsForm() {
       </Section>
 
       <Section title="Viewing">
-        <Field label="Resolution" value={`${Math.round(params.dpi)} dpi`} hint="72 for screens, 150–300 for prints.">
+        <Field label="Resolution" value={`${Math.round(params.dpi)} dpi`} hint="96 matches a screen at 100 % zoom; use 150–300 for prints.">
           <Slider min={40} max={300} step={1} value={[params.dpi]} onValueChange={([dpi]) => setParams({ dpi })} />
         </Field>
         <Field label="Eye separation" value={`${params.eyeSepInches.toFixed(2)} in`}>
           <Slider min={2} max={3} step={0.05} value={[params.eyeSepInches]} onValueChange={([v]) => setParams({ eyeSepInches: v })} />
         </Field>
-        <Field label="Technique">
+        <Field
+          label="Technique"
+          hint="Wall-eyed: relax your gaze as if looking through the screen; the two alignment dots drift into three. This is how Magic Eye books work. Cross-eyed: focus on a point in front of the screen. Depth is mirrored between the two, so an image made for one looks inside-out with the other."
+        >
           <Segmented<Viewing>
             value={params.viewing}
             onValueChange={(viewing) => setParams({ viewing })}
@@ -79,7 +83,11 @@ export function ParamsForm() {
       </Section>
 
       <Section title="Depth">
-        <Field label="Depth range" value={`${params.depthMin.toFixed(2)} – ${params.depthMax.toFixed(2)}`} hint="Where the darkest and brightest mask values sit between the far plane and the viewer.">
+        <Field
+          label="Depth range"
+          value={`${params.depthMin.toFixed(2)} – ${params.depthMax.toFixed(2)}`}
+          hint={`Where the darkest and brightest mask values sit between the far plane and the viewer. Repeat ${info.repeatPx} px (≈${info.repeatCm.toFixed(1)} cm at 100 %), disparity ${info.disparityPx} px (${Math.round(info.disparityRatio * 100)} %). Under ~15 % is easiest to see.`}
+        >
           <Slider
             min={0}
             max={1}

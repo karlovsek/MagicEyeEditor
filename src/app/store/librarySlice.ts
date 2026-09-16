@@ -4,7 +4,7 @@ import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import { dbWorker } from '@/app/lib/workers';
 import { fileToRgba, makeThumb, rgbaToBlob } from '@/app/lib/imageio';
 import { sha256Hex } from '@/app/lib/hash';
-import { importBundledAssets, THUMB_SIZE } from '@/app/lib/bundled';
+import { DEFAULT_PATTERN_ID, findManifestEntry, importBundledAssets, THUMB_SIZE } from '@/app/lib/bundled';
 import { downloadBytes } from '@/app/lib/download';
 import type { SliceCreator } from './types';
 
@@ -20,6 +20,11 @@ export interface LibrarySlice {
   setLibraryQuery(q: string): void;
   setLibraryFilter(f: LibraryFilter): void;
   importBundled(): Promise<void>;
+  /**
+   * Applies the bundled default pattern when the texture mode is `pattern` but nothing is chosen yet.
+   * With `fallback` (the default) it switches to random dots if the pattern cannot be loaded.
+   */
+  ensureDefaultPattern(fallback?: boolean): Promise<void>;
   refreshLibrary(): Promise<void>;
   applyPattern(id: string): Promise<void>;
   applyLibraryMask(id: string): Promise<void>;
@@ -46,6 +51,8 @@ async function rgbaFromAsset(kind: AssetKind, id: string): Promise<{ rgba: RgbaB
   return { rgba, name: row.name };
 }
 
+let defaultPatternInFlight = false;
+
 export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
   patterns: [],
   libraryMasks: [],
@@ -68,7 +75,11 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
     try {
       await importBundledAssets(dbWorker(), (done, total) => {
         set({ bundledProgress: { done, total } });
-        if (done % 25 === 0) void get().refreshLibrary();
+        if (done % 25 === 0) {
+          void get().refreshLibrary();
+          // The default pattern is usually imported early; show it as soon as it exists.
+          void get().ensureDefaultPattern(false);
+        }
       });
     } catch (e) {
       console.warn('[library] bundled import failed', e);
@@ -76,6 +87,27 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
       set({ bundledProgress: null });
       await get().refreshLibrary();
     }
+    await get().ensureDefaultPattern();
+  },
+
+  async ensureDefaultPattern(fallback = true) {
+    const { params, patternId } = get();
+    if (params.mode !== 'pattern' || patternId || defaultPatternInFlight) return;
+    defaultPatternInFlight = true;
+    try {
+      const entry = await findManifestEntry(DEFAULT_PATTERN_ID);
+      const id = entry ? await dbWorker().assetsFindByHash('patterns', entry.sha256) : null;
+      if (id) {
+        await get().applyPattern(id);
+        if (get().patternId) return;
+      }
+    } catch (e) {
+      console.warn('[library] default pattern unavailable', e);
+    } finally {
+      defaultPatternInFlight = false;
+    }
+    // Never leave the preview empty: fall back to random dots.
+    if (fallback && get().params.mode === 'pattern' && !get().patternId) get().setParams({ mode: 'random-dot' });
   },
 
   async refreshLibrary() {
