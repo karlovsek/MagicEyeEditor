@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react';
 import type { AssetKind, AssetSummary } from '@/core/db';
 import { cn } from '@/app/lib/cn';
-import { bytesToObjectUrl } from '@/app/lib/imageio';
+import { bytesToDataUrl } from '@/app/lib/imageio';
 import {
   Button,
   DropdownMenu,
@@ -34,15 +34,8 @@ export function AssetCard({ kind, asset, selected, onUse, extraActions, tiled }:
   const [draft, setDraft] = useState(asset.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Object URL lifecycle lives entirely inside the effect so StrictMode's mount/unmount/mount
-  // cycle cannot leave a revoked URL behind.
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!asset.thumb) return;
-    const url = bytesToObjectUrl(asset.thumb, 'image/png');
-    setThumbUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [asset.thumb]);
+  // Thumbnails are tiny, so a data URL avoids object-URL lifecycle headaches entirely.
+  const thumbUrl = useMemo(() => (asset.thumb ? bytesToDataUrl(asset.thumb, 'image/png') : null), [asset.thumb]);
 
   const commitRename = () => {
     setRenaming(false);

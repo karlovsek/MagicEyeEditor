@@ -116,10 +116,16 @@ export function floodFill(m: MaskBitmap, x: number, y: number, value: number, to
     const px = i % w;
     const py = (i - px) / w;
     dirty = unionRect(dirty, { x: px, y: py, w: 1, h: 1 });
-    if (px > 0 && !visited[i - 1]) (visited[i - 1] = 1), stack.push(i - 1);
-    if (px < w - 1 && !visited[i + 1]) (visited[i + 1] = 1), stack.push(i + 1);
-    if (py > 0 && !visited[i - w]) (visited[i - w] = 1), stack.push(i - w);
-    if (py < h - 1 && !visited[i + w]) (visited[i + w] = 1), stack.push(i + w);
+    const visit = (j: number) => {
+      if (!visited[j]) {
+        visited[j] = 1;
+        stack.push(j);
+      }
+    };
+    if (px > 0) visit(i - 1);
+    if (px < w - 1) visit(i + 1);
+    if (py > 0) visit(i - w);
+    if (py < h - 1) visit(i + w);
   }
   return dirty;
 }

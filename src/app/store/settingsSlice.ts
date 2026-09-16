@@ -98,9 +98,10 @@ export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) 
   },
 
   async savePreset(name, id) {
-    const p = get().params;
     // Presets store viewing/depth/texture choices, not the output size.
-    const { width: _w, height: _h, ...rest } = p;
+    const rest: Partial<StereogramParams> = { ...get().params };
+    delete rest.width;
+    delete rest.height;
     await dbWorker().presetsSave(name, rest, id);
     await get().refreshPresets();
   },

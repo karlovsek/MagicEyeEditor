@@ -23,10 +23,16 @@ function grow(img: RgbaBitmap, seed: SegPoint, out: Uint8Array, mark: number): v
     out[i] = mark;
     const x = i % w;
     const y = (i - x) / w;
-    if (x > 0 && !visited[i - 1]) (visited[i - 1] = 1), stack.push(i - 1);
-    if (x < w - 1 && !visited[i + 1]) (visited[i + 1] = 1), stack.push(i + 1);
-    if (y > 0 && !visited[i - w]) (visited[i - w] = 1), stack.push(i - w);
-    if (y < h - 1 && !visited[i + w]) (visited[i + w] = 1), stack.push(i + w);
+    const visit = (j: number) => {
+      if (!visited[j]) {
+        visited[j] = 1;
+        stack.push(j);
+      }
+    };
+    if (x > 0) visit(i - 1);
+    if (x < w - 1) visit(i + 1);
+    if (y > 0) visit(i - w);
+    if (y < h - 1) visit(i + w);
   }
 }
 

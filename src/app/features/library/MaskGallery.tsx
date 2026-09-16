@@ -10,7 +10,7 @@ import { SampleMasks } from './SampleMasks';
 export function MaskGallery() {
   const masks = useStore((s) => s.libraryMasks);
   const maskId = useStore((s) => s.maskId);
-  const useLibraryMask = useStore((s) => s.useLibraryMask);
+  const applyLibraryMask = useStore((s) => s.applyLibraryMask);
   const addLayer = useStore((s) => s.addLayer);
   const setTool = useStore((s) => s.setTool);
   const filter = useStore((s) => s.libraryFilter);
@@ -29,7 +29,7 @@ export function MaskGallery() {
       kind="masks"
       assets={masks}
       selectedId={maskId}
-      onUse={(id) => void useLibraryMask(id)}
+      onUse={(id) => void applyLibraryMask(id)}
       addLabel="Add mask image"
       emptyText="No masks match. Make one with the Text, Draw, 3D model or Photo depth tools, or drop a grayscale image here."
       extraActions={(asset) => (

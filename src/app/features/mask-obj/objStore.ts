@@ -4,6 +4,13 @@ import type { ObjMesh } from '@/core/obj';
 
 export type CameraKind = 'orthographic' | 'perspective';
 
+export interface ZBuffer {
+  data: Float32Array;
+  width: number;
+  height: number;
+  perspective: { near: number; far: number } | null;
+}
+
 export interface ObjState {
   mesh: ObjMesh | null;
   fileName: string | null;
@@ -18,7 +25,7 @@ export interface ObjState {
   baking: boolean;
   error: string | null;
   /** Last z-buffer (already for the output size) so range changes do not re-rasterise. */
-  zbuf: { data: Float32Array; width: number; height: number; perspective: { near: number; far: number } | null } | null;
+  zbuf: ZBuffer | null;
   lastRange: { near: number; far: number } | null;
   /** The live viewport camera; set by the viewport, read when baking. */
   camera: Camera | null;

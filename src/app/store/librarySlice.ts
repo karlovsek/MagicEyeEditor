@@ -21,8 +21,8 @@ export interface LibrarySlice {
   setLibraryFilter(f: LibraryFilter): void;
   importBundled(): Promise<void>;
   refreshLibrary(): Promise<void>;
-  usePattern(id: string): Promise<void>;
-  useLibraryMask(id: string): Promise<void>;
+  applyPattern(id: string): Promise<void>;
+  applyLibraryMask(id: string): Promise<void>;
   addAssetFile(kind: AssetKind, file: File, meta?: { name?: string; source?: string; sourceParams?: Record<string, unknown> | null }): Promise<string | null>;
   saveMaskToLibrary(mask: MaskBitmap, name: string, source: string, sourceParams: Record<string, unknown> | null, pngBytes: Uint8Array): Promise<string | null>;
   toggleFavourite(kind: AssetKind, id: string): Promise<void>;
@@ -85,14 +85,14 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
     set({ patterns, libraryMasks, libraryLoaded: true });
   },
 
-  async usePattern(id) {
+  async applyPattern(id) {
     const loaded = await rgbaFromAsset('patterns', id);
     if (!loaded) return;
     get().setPattern(loaded.rgba, id, loaded.name);
     if (get().params.mode !== 'pattern') get().setParams({ mode: 'pattern' });
   },
 
-  async useLibraryMask(id) {
+  async applyLibraryMask(id) {
     const loaded = await rgbaFromAsset('masks', id);
     if (!loaded) return;
     get().setMask(maskFromRgba(loaded.rgba), { name: loaded.name, source: 'library', params: null, id });

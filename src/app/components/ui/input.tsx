@@ -24,7 +24,12 @@ interface NumberInputProps extends Omit<React.ComponentProps<'input'>, 'value' |
 /** Commits on blur/Enter so typing a partial number does not thrash the store. */
 export function NumberInput({ value, onChange, min, max, step, className, ...props }: NumberInputProps) {
   const [text, setText] = React.useState(String(value));
-  React.useEffect(() => setText(String(value)), [value]);
+  const [seen, setSeen] = React.useState(value);
+  // Reset the draft when the committed value changes from outside (derived state, set during render).
+  if (value !== seen) {
+    setSeen(value);
+    setText(String(value));
+  }
   const commit = () => {
     let n = Number(text);
     if (!Number.isFinite(n)) return setText(String(value));

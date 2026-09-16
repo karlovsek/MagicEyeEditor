@@ -54,3 +54,11 @@ export async function makeThumb(img: RgbaBitmap, size: number): Promise<Uint8Arr
 export function bytesToObjectUrl(bytes: Uint8Array, mime: string): string {
   return URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
 }
+
+/** Base64 data URL; fine for small images such as thumbnails. */
+export function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return `data:${mime};base64,${btoa(bin)}`;
+}

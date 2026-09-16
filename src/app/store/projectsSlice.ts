@@ -48,8 +48,8 @@ export const createProjectsSlice: SliceCreator<ProjectsSlice> = (set, get) => ({
     const row = await dbWorker().projectsGet(id);
     if (!row) return;
     const s = get();
-    if (row.mask_id) await s.useLibraryMask(row.mask_id);
-    if (row.pattern_id) await s.usePattern(row.pattern_id);
+    if (row.mask_id) await s.applyLibraryMask(row.mask_id);
+    if (row.pattern_id) await s.applyPattern(row.pattern_id);
     else s.setPattern(null, null, null);
     try {
       const params = JSON.parse(row.params) as Partial<StereogramParams>;
@@ -80,7 +80,7 @@ export const createProjectsSlice: SliceCreator<ProjectsSlice> = (set, get) => ({
     const s = get();
     s.setParams({ ...DEFAULT_PARAMS, ...meta.params, randomDot: { ...DEFAULT_PARAMS.randomDot, ...meta.params.randomDot } });
     const db = dbWorker();
-    if (meta.maskId && (await db.assetsGet('masks', meta.maskId))) await s.useLibraryMask(meta.maskId);
-    if (meta.patternId && (await db.assetsGet('patterns', meta.patternId))) await s.usePattern(meta.patternId);
+    if (meta.maskId && (await db.assetsGet('masks', meta.maskId))) await s.applyLibraryMask(meta.maskId);
+    if (meta.patternId && (await db.assetsGet('patterns', meta.patternId))) await s.applyPattern(meta.patternId);
   },
 });

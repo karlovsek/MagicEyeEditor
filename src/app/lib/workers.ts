@@ -7,8 +7,10 @@ let stereogram: Remote<StereogramApi> | null = null;
 let db: Remote<DbApi> | null = null;
 let depth: Remote<DepthApi> | null = null;
 
-function spawn(url: URL, name: string): Worker {
-  const w = new Worker(url, { type: 'module', name });
+// Note: each `new Worker(new URL('…', import.meta.url), { type: 'module' })` must stay literal so
+// Vite recognises it and bundles the worker for production.
+
+function watch(w: Worker, name: string): Worker {
   w.addEventListener('error', (e) => console.error(`[${name}] worker error`, e.message, e));
   w.addEventListener('messageerror', (e) => console.error(`[${name}] message error`, e));
   return w;
@@ -17,8 +19,8 @@ function spawn(url: URL, name: string): Worker {
 /** Lazily-created singleton render worker. */
 export function stereogramWorker(): Remote<StereogramApi> {
   if (!stereogram) {
-    const w = spawn(new URL('../../workers/stereogram.worker.ts', import.meta.url), 'stereogram');
-    stereogram = wrap<StereogramApi>(w);
+    const w = new Worker(new URL('../../workers/stereogram.worker.ts', import.meta.url), { type: 'module', name: 'stereogram' });
+    stereogram = wrap<StereogramApi>(watch(w, 'stereogram'));
   }
   return stereogram;
 }
@@ -39,8 +41,8 @@ function attachWorkerLog(): void {
 export function dbWorker(): Remote<DbApi> {
   if (!db) {
     attachWorkerLog();
-    const w = spawn(new URL('../../workers/sqlite.worker.ts', import.meta.url), 'sqlite');
-    db = wrap<DbApi>(w);
+    const w = new Worker(new URL('../../workers/sqlite.worker.ts', import.meta.url), { type: 'module', name: 'sqlite' });
+    db = wrap<DbApi>(watch(w, 'sqlite'));
   }
   return db;
 }
@@ -58,8 +60,8 @@ export function modelsBaseUrl(): string {
 export function depthWorker(): Remote<DepthApi> {
   if (!depth) {
     attachWorkerLog();
-    const w = spawn(new URL('../../workers/depth.worker.ts', import.meta.url), 'depth');
-    depth = wrap<DepthApi>(w);
+    const w = new Worker(new URL('../../workers/depth.worker.ts', import.meta.url), { type: 'module', name: 'depth' });
+    depth = wrap<DepthApi>(watch(w, 'depth'));
     void depth.configure({ baseUrl: modelsBaseUrl(), mock: isMockMl() });
   }
   return depth;

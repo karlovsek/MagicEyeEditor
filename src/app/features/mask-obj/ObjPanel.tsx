@@ -5,7 +5,7 @@ import { depthBufferToMask, normalizeMesh, parseObj } from '@/core/obj';
 import { useStore } from '@/app/store';
 import { stereogramWorker } from '@/app/lib/workers';
 import { bakeMatrix, defaultCamera } from './bakeFromCamera';
-import { useObjStore, type CameraKind } from './objStore';
+import { useObjStore, type CameraKind, type ZBuffer } from './objStore';
 
 export function ObjPanel() {
   const o = useObjStore();
@@ -33,7 +33,7 @@ export function ObjPanel() {
 
   /** Maps the cached z-buffer to a mask with the current range settings. */
   const applyRange = useCallback(
-    (zb: NonNullable<typeof o.zbuf>, invert: boolean, autoRange: boolean, nearT: number, farT: number, name: string | null) => {
+    (zb: ZBuffer, invert: boolean, autoRange: boolean, nearT: number, farT: number, name: string | null) => {
       const auto = depthBufferToMask(zb.data, zb.width, zb.height, { perspective: zb.perspective ?? undefined });
       let result = auto;
       if (!autoRange) {

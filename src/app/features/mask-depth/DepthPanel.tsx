@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Crop, ImagePlus, Lasso, MousePointerClick, Sparkles, X } from 'lucide-react';
 import { Button, Field, Section, Segmented, SimpleSelect } from '@/app/components/ui';
 import { availableDtypes, depthModels, depthToMask, MODELS, normalizeDepth, type ModelsManifest } from '@/core/depth';
@@ -26,30 +26,22 @@ export function DepthPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const segTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const setDepth = d.set;
+  const checkModels = d.checkModels;
+  const manifestState = d.manifest;
+
   useEffect(() => {
     if (view === 'stereogram') setView('split');
   }, [view, setView]);
 
   useEffect(() => {
-    if (d.manifest === 'unknown') void d.checkModels();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (manifestState === 'unknown') void checkModels();
+  }, [manifestState, checkModels]);
 
-  // Paste an image from the clipboard while this panel is open.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith('image/'));
-      const file = item?.getAsFile();
-      if (file) void openImage(file);
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const openImage = async (file: File) => {
-    const rgba = await fileToRgba(file, MAX_SIDE);
-    d.set({
+  const openImage = useCallback(
+    async (file: File) => {
+      const rgba = await fileToRgba(file, MAX_SIDE);
+      setDepth({
       image: rgba,
       imageName: file.name.replace(/\.[^.]+$/, '') || 'Photo',
       imageKey: quickHash(rgba.data, `${rgba.width}x${rgba.height}`),
@@ -60,10 +52,23 @@ export function DepthPanel() {
       depth: null,
       status: 'idle',
       error: null,
-      roiTool: 'none',
-      bgMode: 'none',
-    });
-  };
+        roiTool: 'none',
+        bgMode: 'none',
+      });
+    },
+    [setDepth],
+  );
+
+  // Paste an image from the clipboard while this panel is open.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const item = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith('image/'));
+      const file = item?.getAsFile();
+      if (file) void openImage(file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [openImage]);
 
   const models = depthModels();
   const manifest = typeof d.manifest === 'object' && d.manifest ? (d.manifest as ModelsManifest) : null;
