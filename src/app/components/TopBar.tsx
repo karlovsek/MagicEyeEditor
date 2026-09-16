@@ -4,6 +4,7 @@ import { Button, Segmented } from '@/app/components/ui';
 import { useStore, type WorkspaceView } from '@/app/store';
 import { rgbaToBlob } from '@/app/lib/imageio';
 import { downloadBytes, timestampSlug } from '@/app/lib/download';
+import { SettingsDialog } from '@/app/features/settings/SettingsDialog';
 
 function Wordmark() {
   return (
@@ -43,16 +44,17 @@ export function TopBar() {
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-panel px-3">
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 items-center gap-4">
         <Wordmark />
         <span className="truncate text-sm text-muted">{maskName}</span>
       </div>
       <Segmented value={view} onValueChange={setView} options={VIEWS} size="sm" aria-label="Workspace view" />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1">
         <Button variant="primary" size="sm" onClick={exportPng} disabled={busy}>
           <Download />
           {busy ? 'Rendering…' : 'Export PNG'}
         </Button>
+        <SettingsDialog />
       </div>
     </header>
   );

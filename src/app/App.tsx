@@ -9,9 +9,11 @@ import { RenderPanel } from './features/render/RenderPanel';
 
 export default function App() {
   const requestPreview = useStore((s) => s.requestPreview);
+  const initDb = useStore((s) => s.initDb);
   useEffect(() => {
     requestPreview();
-  }, [requestPreview]);
+    void initDb();
+  }, [requestPreview, initDb]);
 
   return (
     <TooltipProvider>

@@ -3,13 +3,16 @@ import type { AppState } from './types';
 import { createMaskSlice } from './maskSlice';
 import { createRenderSlice } from './renderSlice';
 import { createUiSlice } from './uiSlice';
+import { createSettingsSlice } from './settingsSlice';
 
 export const useStore = create<AppState>()((...a) => ({
   ...createMaskSlice(...a),
   ...createRenderSlice(...a),
   ...createUiSlice(...a),
+  ...createSettingsSlice(...a),
 }));
 
 export type { AppState } from './types';
 export type { Tool, WorkspaceView } from './uiSlice';
 export type { MaskSource } from './maskSlice';
+export type { AppSettings, Theme } from './settingsSlice';
