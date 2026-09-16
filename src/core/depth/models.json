@@ -1,0 +1,41 @@
+{
+  "models": [
+    {
+      "id": "da2-small",
+      "kind": "depth",
+      "label": "Depth Anything V2 Small",
+      "repo": "onnx-community/depth-anything-v2-small",
+      "files": ["config.json", "preprocessor_config.json", "onnx/model_q4f16.onnx", "onnx/model_fp16.onnx"],
+      "dtypes": ["q4f16", "fp16"],
+      "sizeMb": 69,
+      "optional": false
+    },
+    {
+      "id": "da2-base",
+      "kind": "depth",
+      "label": "Depth Anything V2 Base",
+      "repo": "onnx-community/depth-anything-v2-base",
+      "files": ["config.json", "preprocessor_config.json", "onnx/model_q4f16.onnx"],
+      "dtypes": ["q4f16"],
+      "sizeMb": 70,
+      "optional": true
+    },
+    {
+      "id": "slimsam",
+      "kind": "sam",
+      "label": "SlimSAM 77 (uniform)",
+      "repo": "Xenova/slimsam-77-uniform",
+      "files": [
+        "config.json",
+        "preprocessor_config.json",
+        "onnx/vision_encoder_quantized.onnx",
+        "onnx/prompt_encoder_mask_decoder_quantized.onnx",
+        "onnx/vision_encoder_fp16.onnx",
+        "onnx/prompt_encoder_mask_decoder_fp16.onnx"
+      ],
+      "dtypes": ["q8", "fp16"],
+      "sizeMb": 35,
+      "optional": false
+    }
+  ]
+}

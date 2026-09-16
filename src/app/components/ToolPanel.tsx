@@ -4,6 +4,8 @@ import { LibraryPanel } from '@/app/features/library/LibraryPanel';
 import { TextMaskPanel } from '@/app/features/mask-text/TextMaskPanel';
 import { DrawPanel } from '@/app/features/mask-draw/DrawPanel';
 import { FinishingPanel } from '@/app/features/finishing/FinishingPanel';
+import { ObjPanel } from '@/app/features/mask-obj/ObjPanel';
+import { DepthPanel } from '@/app/features/mask-depth/DepthPanel';
 
 const TITLES: Record<Tool, { title: string; blurb: string }> = {
   library: { title: 'Library', blurb: 'Patterns and masks you can reuse.' },
@@ -14,31 +16,18 @@ const TITLES: Record<Tool, { title: string; blurb: string }> = {
   finishing: { title: 'Finishing', blurb: 'Levels, edges and layers, then save or export.' },
 };
 
-function ComingSoon({ what }: { what: string }) {
-  return (
-    <div className="m-4 rounded-md border border-dashed border-line p-4 text-sm text-muted">
-      {what} is not wired up yet. The render panel on the right already works with the current mask.
-    </div>
-  );
-}
-
-function Body({ tool }: { tool: Tool }) {
-  switch (tool) {
-    case 'library':
-      return <LibraryPanel />;
-    case 'text':
-      return <TextMaskPanel />;
-    case 'draw':
-      return <DrawPanel />;
-    case 'finishing':
-      return <FinishingPanel />;
-    default:
-      return <ComingSoon what={TITLES[tool].title} />;
-  }
-}
+const BODIES: Record<Tool, () => React.JSX.Element> = {
+  library: LibraryPanel,
+  text: TextMaskPanel,
+  draw: DrawPanel,
+  obj: ObjPanel,
+  depth: DepthPanel,
+  finishing: FinishingPanel,
+};
 
 export function ToolPanel({ tool }: { tool: Tool }) {
   const { title, blurb } = TITLES[tool];
+  const Body = BODIES[tool];
   return (
     <>
       <div className="border-b border-line px-4 py-3">
@@ -46,7 +35,7 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <p className="text-xs text-muted">{blurb}</p>
       </div>
       <ScrollArea className="min-h-0 flex-1">
-        <Body tool={tool} />
+        <Body />
       </ScrollArea>
     </>
   );

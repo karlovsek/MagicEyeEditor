@@ -1,9 +1,11 @@
 import { wrap, type Remote } from 'comlink';
 import type { StereogramApi } from '@/workers/stereogram.worker';
 import type { DbApi } from '@/workers/sqlite.worker';
+import type { DepthApi } from '@/workers/depth.worker';
 
 let stereogram: Remote<StereogramApi> | null = null;
 let db: Remote<DbApi> | null = null;
+let depth: Remote<DepthApi> | null = null;
 
 /** Lazily-created singleton render worker. */
 export function stereogramWorker(): Remote<StereogramApi> {
@@ -34,4 +36,23 @@ export function dbWorker(): Remote<DbApi> {
     db = wrap<DbApi>(w);
   }
   return db;
+}
+
+/** `?mock-ml` in the URL swaps the ML models for deterministic fakes (no weights needed). */
+export function isMockMl(): boolean {
+  return typeof location !== 'undefined' && /[?&]mock-ml\b/.test(location.search);
+}
+
+export function modelsBaseUrl(): string {
+  return new URL('models/', document.baseURI).toString();
+}
+
+/** Lazily-created singleton ML worker (depth estimation and segmentation). */
+export function depthWorker(): Remote<DepthApi> {
+  if (!depth) {
+    const w = new Worker(new URL('../../workers/depth.worker.ts', import.meta.url), { type: 'module' });
+    depth = wrap<DepthApi>(w);
+    void depth.configure({ baseUrl: modelsBaseUrl(), mock: isMockMl() });
+  }
+  return depth;
 }
