@@ -53,6 +53,8 @@ export interface DbApi {
 // The sqlite-wasm typings are partial; keep our own narrow view of what we call.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sqlite3 = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
 
 const DB_FILE = '/library.sqlite3';
 const POOL_NAME = 'magiceye';
@@ -103,7 +105,20 @@ async function openDatabase(): Promise<{ persistence: Persistence }> {
   sqlite3 = await sqlite3InitModule();
   trace('init: sqlite3 version', sqlite3.version?.libVersion);
   try {
-    const poolUtil = await sqlite3.installOpfsSAHPoolVfs({ name: POOL_NAME, initialCapacity: 4 });
+    // A reload can race the previous page's worker, which still holds the OPFS access handles for a
+    // moment; retry briefly before giving up on persistence.
+    let poolUtil: Loose = null;
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 6 && !poolUtil; attempt++) {
+      try {
+        poolUtil = await sqlite3.installOpfsSAHPoolVfs({ name: POOL_NAME, initialCapacity: 4 });
+      } catch (e) {
+        lastError = e;
+        if (!/Access Handle|NoModificationAllowed/i.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+      }
+    }
+    if (!poolUtil) throw lastError;
     db = new poolUtil.OpfsSAHPoolDb(DB_FILE) as OoDb;
     persistence = 'opfs';
     trace('init: opened OPFS pool database');

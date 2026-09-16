@@ -66,7 +66,7 @@ public/models/                       # gitignored, filled by fetch-models
 **Interfaces:**
 - Produces: npm scripts `dev`, `build`, `preview`, `test`, `test:watch`, `lint`, `format`, `serve`, `fetch-assets`, `gen-samples`, `fetch-models`.
 
-- [ ] **Step 1: Init package and install dependencies**
+- [x] **Step 1: Init package and install dependencies**
 
 ```bash
 npm init -y
@@ -76,7 +76,7 @@ npm i -D vite@^7 @vitejs/plugin-react typescript@~5.9 vitest@^4 tailwindcss@^4 @
 
 If `@vitejs/plugin-react@latest` refuses Vite 7 peer, install `@vitejs/plugin-react@^5`.
 
-- [ ] **Step 2: Write config files**
+- [x] **Step 2: Write config files**
 
 `package.json` scripts:
 ```json
@@ -145,11 +145,11 @@ Add `resolve.alias: { '@': '/src' }` to both vite configs.
 
 `src/core/smoke.test.ts`: `it('runs', () => expect(1 + 1).toBe(2))`.
 
-- [ ] **Step 3: Run `npm test`, `npm run build`** — both pass, `dist/index.html` exists.
+- [x] **Step 3: Run `npm test`, `npm run build`** — both pass, `dist/index.html` exists.
 
-- [ ] **Step 4: README** — purpose, `npm i`, `npm run fetch-assets`, `npm run fetch-models`, `npm run build`, `npm run serve` → http://localhost, browser support note.
+- [x] **Step 4: README** — purpose, `npm i`, `npm run fetch-assets`, `npm run fetch-models`, `npm run build`, `npm run serve` → http://localhost, browser support note.
 
-- [ ] **Step 5: Commit** `chore: scaffold vite react ts tailwind vitest`
+- [x] **Step 5: Commit** `chore: scaffold vite react ts tailwind vitest`
 
 ---
 
@@ -211,7 +211,7 @@ export function drawHelperDots(out: RgbaBitmap, sepPx: number): void;
 export const PRESETS: { name: string; params: Partial<StereogramParams> }[]; // Screen 72dpi, Print 150dpi, Strong depth, Subtle depth
 ```
 
-- [ ] **Step 1: Tests for separation**
+- [x] **Step 1: Tests for separation**
 
 ```ts
 // separation.test.ts
@@ -228,9 +228,9 @@ it('is monotonically non-increasing in z', () => {
 });
 ```
 
-- [ ] **Step 2: Run → fails (module missing).**
+- [x] **Step 2: Run → fails (module missing).**
 
-- [ ] **Step 3: Implement `prng.ts`, `separation.ts`**
+- [x] **Step 3: Implement `prng.ts`, `separation.ts`**
 
 ```ts
 export function mulberry32(seed: number): () => number {
@@ -247,7 +247,7 @@ export const eyeSeparationPx = (dpi: number, inches: number) => Math.round(dpi *
 export const separation = (z: number, E: number, mu: number) => Math.round(((1 - mu * z) * E) / (2 - mu * z));
 ```
 
-- [ ] **Step 4: Tests for linking**
+- [x] **Step 4: Tests for linking**
 
 ```ts
 // link.test.ts
@@ -267,7 +267,7 @@ it('hidden surface: pixels behind a near spike are not linked across it', () => 
 });
 ```
 
-- [ ] **Step 5: Implement `link.ts`** (TIW algorithm, verbatim):
+- [x] **Step 5: Implement `link.ts`** (TIW algorithm, verbatim):
 
 ```ts
 export function linkScanline(depthRow: Float32Array, same: Int32Array, y: number, E: number, mu: number): void {
@@ -296,7 +296,7 @@ export function linkScanline(depthRow: Float32Array, same: Int32Array, y: number
 }
 ```
 
-- [ ] **Step 6: Tests for render**
+- [x] **Step 6: Tests for render**
 
 ```ts
 it('random-dot output is deterministic for a seed and differs for another', ...);
@@ -308,7 +308,7 @@ it('prepareDepth applies fit contain, depth range and inversion', () => { /* 2x2
 it('cross-eyed flips z', ...);
 ```
 
-- [ ] **Step 7: Implement `sources.ts`, `render.ts`, `presets.ts`, `mask/*`**
+- [x] **Step 7: Implement `sources.ts`, `render.ts`, `presets.ts`, `mask/*`**
 
 Render core:
 ```ts
@@ -345,7 +345,7 @@ export function renderStereogram(mask, p, pattern?) {
 
 `drawHelperDots`: two filled circles radius 5 at `(w/2 ± sep/2, 24)` black with 2px white ring.
 
-- [ ] **Step 8: Run all tests → pass. Commit** `feat(core): stereogram engine with hidden-surface linking`
+- [x] **Step 8: Run all tests → pass. Commit** `feat(core): stereogram engine with hidden-surface linking`
 
 ---
 
@@ -384,8 +384,8 @@ interface RenderSlice { params: StereogramParams; pattern: RgbaBitmap | null; pa
 interface UiSlice { activeTool: 'text' | 'draw' | 'obj' | 'depth' | 'library' | 'finishing'; view: 'stereogram' | 'mask' | 'split'; setTool; setView }
 ```
 
-- [ ] **Step 1: Test `proceduralMask`** — sphere: centre 255, corners 0; steps: monotonic per band. Implement.
-- [ ] **Step 2: Worker + comlink singleton**
+- [x] **Step 1: Test `proceduralMask`** — sphere: centre 255, corners 0; steps: monotonic per band. Implement.
+- [x] **Step 2: Worker + comlink singleton**
 
 ```ts
 // stereogram.worker.ts
@@ -397,12 +397,12 @@ import { wrap } from 'comlink';
 export const stereogramWorker = wrap<StereogramApi>(new Worker(new URL('../../workers/stereogram.worker.ts', import.meta.url), { type: 'module' }));
 ```
 
-- [ ] **Step 3: Store** — Zustand `create<Store>()((...a) => ({...maskSlice(...a), ...renderSlice(...a), ...uiSlice(...a)}))`. `requestPreview` debounces 120 ms, renders at `min(1, 640/width)` scale (scale width/height/dpi together so separations stay proportional) and stores `preview`. `renderFull` renders at full params.
+- [x] **Step 3: Store** — Zustand `create<Store>()((...a) => ({...maskSlice(...a), ...renderSlice(...a), ...uiSlice(...a)}))`. `requestPreview` debounces 120 ms, renders at `min(1, 640/width)` scale (scale width/height/dpi together so separations stay proportional) and stores `preview`. `renderFull` renders at full params.
 
-- [ ] **Step 4: UI** (load `frontend-design:frontend-design` first). Layout: `TopBar` (app name, view toggle, Export PNG button), `Sidebar` (tool tabs icons: Type, Brush, Box, Image, Library, SlidersHorizontal), `Workspace` (center canvas: StereogramView or MaskPreview or split), right `RenderPanel` with `ParamsForm` (size presets, dpi, eye separation, depth range dual slider, mode toggle, seed/density/colour, tile scale, viewing, helper dots, invert). Initial mask = `proceduralMask('sphere', 800, 600)`.
+- [x] **Step 4: UI** (load `frontend-design:frontend-design` first). Layout: `TopBar` (app name, view toggle, Export PNG button), `Sidebar` (tool tabs icons: Type, Brush, Box, Image, Library, SlidersHorizontal), `Workspace` (center canvas: StereogramView or MaskPreview or split), right `RenderPanel` with `ParamsForm` (size presets, dpi, eye separation, depth range dual slider, mode toggle, seed/density/colour, tile scale, viewing, helper dots, invert). Initial mask = `proceduralMask('sphere', 800, 600)`.
 
-- [ ] **Step 5: Verify manually** `npm run dev` → live random-dot preview updates on slider drag; Export PNG downloads full render. `npm test`, `npm run build` pass.
-- [ ] **Step 6: Commit** `feat(app): shell, store, worker-backed live stereogram preview`
+- [x] **Step 5: Verify manually** `npm run dev` → live random-dot preview updates on slider drag; Export PNG downloads full render. `npm test`, `npm run build` pass.
+- [x] **Step 6: Commit** `feat(app): shell, store, worker-backed live stereogram preview`
 
 ---
 
@@ -474,14 +474,14 @@ CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, mask_id TEXT, pa
 ```
 `migrate` reads `schema_version` (0 if table missing), applies `MIGRATIONS[v+1..SCHEMA_VERSION]` in a transaction, sets version.
 
-- [ ] **Step 1: Tests** (`nodeDriver.ts` wraps `node:sqlite` `DatabaseSync`; `all` uses `prepare(sql).all(...bind)`, `run` uses `prepare(sql).run(...bind)`, `transaction` wraps BEGIN/COMMIT/ROLLBACK):
+- [x] **Step 1: Tests** (`nodeDriver.ts` wraps `node:sqlite` `DatabaseSync`; `all` uses `prepare(sql).all(...bind)`, `run` uses `prepare(sql).run(...bind)`, `transaction` wraps BEGIN/COMMIT/ROLLBACK):
   - migrate from empty → version 1, idempotent second call.
   - settings round-trip JSON values; `get` fallback.
   - presets save/list/remove, updated_at changes on re-save.
   - assets insert/get/list filters (text LIKE on name/tags, favourite, origin), `findByHash`, duplicate hash → throws, `list` omits bytes, update tags.
   - projects save/list/remove.
-- [ ] **Step 2: Implement `core/db`** until green.
-- [ ] **Step 3: Worker** `sqlite.worker.ts`:
+- [x] **Step 2: Implement `core/db`** until green.
+- [x] **Step 3: Worker** `sqlite.worker.ts`:
 
 ```ts
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
@@ -492,8 +492,8 @@ catch { db = new sqlite3.oo1.DB(':memory:'); const snap = await idbLoad(); if (s
 ```
 `wasmDriver.ts` implements `SqlDriver` over `oo1.DB` (`db.exec({ sql, bind, rowMode: 'object', returnValue: 'resultRows' })`, `db.transaction(fn)`). In memory mode every write method schedules `idbSave(sqlite3.capi.sqlite3_js_db_export(db))` debounced 500 ms. `exportDatabase` = `sqlite3_js_db_export(db.pointer)`. `importDatabase(bytes)`: open temp `new sqlite3.oo1.DB()` + deserialize (`sqlite3.wasm.allocFromTypedArray`, `capi.sqlite3_deserialize(db, 'main', p, n, n, SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_RESIZEABLE)`), `migrate` it, copy `masks`/`patterns`/`presets` rows with `INSERT OR IGNORE`-semantics through the repos (`findByHash` skip), close temp.
 
-- [ ] **Step 4: Settings slice + UI.** On app start `dbApi.init()` → toast if `memory` ("Persistence unavailable: library kept in IndexedDB snapshot"). Persist `params` (debounced) to settings key `render.params`; restore on load. `PresetsMenu` in RenderPanel: built-in `PRESETS` + saved presets; save/delete. `SettingsDialog`: default output size, default dpi, theme, ML model choice (used later), "Reset library" (danger, confirm).
-- [ ] **Step 5: Verify** reload keeps params (Chromium). `npm test` green. Commit `feat(db): sqlite-wasm library with OPFS persistence, settings and presets`
+- [x] **Step 4: Settings slice + UI.** On app start `dbApi.init()` → toast if `memory` ("Persistence unavailable: library kept in IndexedDB snapshot"). Persist `params` (debounced) to settings key `render.params`; restore on load. `PresetsMenu` in RenderPanel: built-in `PRESETS` + saved presets; save/delete. `SettingsDialog`: default output size, default dpi, theme, ML model choice (used later), "Reset library" (danger, confirm).
+- [x] **Step 5: Verify** reload keeps params (Chromium). `npm test` green. Commit `feat(db): sqlite-wasm library with OPFS persistence, settings and presets`
 
 ---
 
@@ -524,12 +524,12 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string>;
 export async function importBundledAssets(db: Remote<DbApi>, onProgress?: (done: number, total: number) => void): Promise<void>; // idempotent by hash; runs once per session when settings 'bundled.importedVersion' < manifest.version
 ```
 
-- [ ] **Step 1: Tests** for `encodePng` (signature bytes, IHDR dims, CRC of IHDR matches known value for 1x1), `crc32('IEND')===0xAE426082`, `jpegSize` on a hand-built minimal SOF0 header, manifest `upsert` replaces by id and keeps others.
-- [ ] **Step 2: Implement libs + `gen-samples.mjs`**: masks 512×512 (`sphere, cone, ripples, steps, saddle, donut`, same formulas as `core/mask/procedural.ts`, gray PNG), patterns 128×128 RGB PNG (`noise, plasma, diagonal-stripes, checker-noise, dots, marble`) each guaranteeing per-row variation (add per-pixel hashed jitter ±8). Writes into `public/assets/{masks,patterns}/sample-*.png` and upserts manifest with `origin:'sample'`.
-- [ ] **Step 3: Implement `fetch-assets.mjs`**: download `.../highRated/2.json.gz` (patterns) and `1.json.gz` (masks), `zlib.gunzipSync`, JSON parse. Patterns: all entries; masks: sort by `R` desc, take 30. For each: skip if file exists; GET `https://s3.amazonaws.com/easystereogrambuilder-prod/data/gallery/{type}/{id}/f.jpg` (`type` 2 for patterns, 1 for masks) with retry; write `public/assets/{patterns|masks}/esb-{id}.jpg`; manifest entry `{ id:'esb-p-{id}'|'esb-m-{id}', name: N, attribution: 'easystereogrambuilder.com user ' + U, rating: R, sourceUrl, sha256, width/height via jpegSize }`. Concurrency 4. Print summary. Write `NOTICE` (assets originate from easystereogrambuilder.com user gallery; provided as sample content; remove on request).
-- [ ] **Step 4: Run `npm run gen-samples && npm run fetch-assets`**; inspect a few files; commit assets.
-- [ ] **Step 5: App**: `librarySlice` (`patterns: AssetSummary[]`, `refreshPatterns()`, `usePattern(id)` loads bytes → `fileToRgba` → `setPattern`), `importBundledAssets` on startup after `init` (thumbs via `makeThumb`, 96 px), `PatternGallery` in the Library tab: search box, grid of `AssetCard` (thumb, name, favourite star, menu: use / rename / delete / export), drop-zone + "Add pattern" file input (`origin:'user'`). Selecting a pattern switches `params.mode` to `'pattern'`. RenderPanel shows current pattern chip.
-- [ ] **Step 6: Verify** pattern stereogram renders; `npm test`; commit `feat(assets): fetch reference patterns/masks, procedural samples, pattern gallery`
+- [x] **Step 1: Tests** for `encodePng` (signature bytes, IHDR dims, CRC of IHDR matches known value for 1x1), `crc32('IEND')===0xAE426082`, `jpegSize` on a hand-built minimal SOF0 header, manifest `upsert` replaces by id and keeps others.
+- [x] **Step 2: Implement libs + `gen-samples.mjs`**: masks 512×512 (`sphere, cone, ripples, steps, saddle, donut`, same formulas as `core/mask/procedural.ts`, gray PNG), patterns 128×128 RGB PNG (`noise, plasma, diagonal-stripes, checker-noise, dots, marble`) each guaranteeing per-row variation (add per-pixel hashed jitter ±8). Writes into `public/assets/{masks,patterns}/sample-*.png` and upserts manifest with `origin:'sample'`.
+- [x] **Step 3: Implement `fetch-assets.mjs`**: download `.../highRated/2.json.gz` (patterns) and `1.json.gz` (masks), `zlib.gunzipSync`, JSON parse. Patterns: all entries; masks: sort by `R` desc, take 30. For each: skip if file exists; GET `https://s3.amazonaws.com/easystereogrambuilder-prod/data/gallery/{type}/{id}/f.jpg` (`type` 2 for patterns, 1 for masks) with retry; write `public/assets/{patterns|masks}/esb-{id}.jpg`; manifest entry `{ id:'esb-p-{id}'|'esb-m-{id}', name: N, attribution: 'easystereogrambuilder.com user ' + U, rating: R, sourceUrl, sha256, width/height via jpegSize }`. Concurrency 4. Print summary. Write `NOTICE` (assets originate from easystereogrambuilder.com user gallery; provided as sample content; remove on request).
+- [x] **Step 4: Run `npm run gen-samples && npm run fetch-assets`**; inspect a few files; commit assets.
+- [x] **Step 5: App**: `librarySlice` (`patterns: AssetSummary[]`, `refreshPatterns()`, `usePattern(id)` loads bytes → `fileToRgba` → `setPattern`), `importBundledAssets` on startup after `init` (thumbs via `makeThumb`, 96 px), `PatternGallery` in the Library tab: search box, grid of `AssetCard` (thumb, name, favourite star, menu: use / rename / delete / export), drop-zone + "Add pattern" file input (`origin:'user'`). Selecting a pattern switches `params.mode` to `'pattern'`. RenderPanel shows current pattern chip.
+- [x] **Step 6: Verify** pattern stereogram renders; `npm test`; commit `feat(assets): fetch reference patterns/masks, procedural samples, pattern gallery`
 
 ---
 
@@ -559,10 +559,10 @@ export function applyDepthStyle(binary: MaskBitmap, style: DepthStyle): MaskBitm
 export function rasterizeText(text: string, font: { family: string; weight: number; italic: boolean }, o: TextLayoutOptions, size: { width: number; height: number }, fit: boolean): MaskBitmap;
 ```
 
-- [ ] **Step 1: PNG tests**: encode→decode round-trip mask; 16-bit depth PNG decodes to 8-bit correctly scaled; `addTextChunk` then `readTextChunks` returns keyword; CRC of inserted chunk valid (decode still succeeds via fast-png). Implement.
-- [ ] **Step 2: Text tests**: `layoutText` with measure = `0.5*fontSize*len`: 2 lines centre-aligned → x offsets symmetric, height = padding*2 + 2*fontSize*lineHeight; `distanceTransform` on 7×7 with 5×5 filled block → centre 3, edge pixels 1, outside 0; bevel linear radius 3 → centre 255, edge 85; flat → all inside = level; gradient vertical from 255 to 0 → top rows brighter. Implement (Felzenszwalb 1D squared EDT along columns then rows).
-- [ ] **Step 3: Panel** (design skill): textarea, font family select (curated list + `navigator.fonts?.query()`/`queryLocalFonts` when available, plus bundled `Inter` via `@fontsource-variable/inter`), weight/italic, size, line height, letter spacing (`ctx.letterSpacing`), align, "fit to canvas" toggle, depth style controls, live mask preview. "Apply" → `setMask(mask, 'Text: …')` with `source:'text'` metadata kept in store for later saving.
-- [ ] **Step 4: Verify, test, commit** `feat(text): text mask producer with flat/gradient/bevel depth styles`
+- [x] **Step 1: PNG tests**: encode→decode round-trip mask; 16-bit depth PNG decodes to 8-bit correctly scaled; `addTextChunk` then `readTextChunks` returns keyword; CRC of inserted chunk valid (decode still succeeds via fast-png). Implement.
+- [x] **Step 2: Text tests**: `layoutText` with measure = `0.5*fontSize*len`: 2 lines centre-aligned → x offsets symmetric, height = padding*2 + 2*fontSize*lineHeight; `distanceTransform` on 7×7 with 5×5 filled block → centre 3, edge pixels 1, outside 0; bevel linear radius 3 → centre 255, edge 85; flat → all inside = level; gradient vertical from 255 to 0 → top rows brighter. Implement (Felzenszwalb 1D squared EDT along columns then rows).
+- [x] **Step 3: Panel** (design skill): textarea, font family select (curated list + `navigator.fonts?.query()`/`queryLocalFonts` when available, plus bundled `Inter` via `@fontsource-variable/inter`), weight/italic, size, line height, letter spacing (`ctx.letterSpacing`), align, "fit to canvas" toggle, depth style controls, live mask preview. "Apply" → `setMask(mask, 'Text: …')` with `source:'text'` metadata kept in store for later saving.
+- [x] **Step 4: Verify, test, commit** `feat(text): text mask producer with flat/gradient/bevel depth styles`
 
 ---
 
@@ -586,10 +586,10 @@ export class MaskHistory { constructor(limit = 50); begin(m: MaskBitmap): void; 
 // stores {rect, before, after} patches copied from dirty rect
 ```
 
-- [ ] **Step 1: Tests** for each draw op (pixel checks + returned rect), floodFill tolerance (stops at |Δ|>tol), history undo/redo restore exact pixels and cap.
-- [ ] **Step 2: Implement.**
-- [ ] **Step 3: UI** (design skill): `DrawCanvas` renders mask to a `<canvas>` scaled with zoom/pan (wheel zoom, space+drag / middle-drag pan). Tools: brush, eraser (brush with value 0), gradient, rect, ellipse, polygon, fill, smudge (local blur brush via `ctx.filter`), picker. Brush: pointer events with pressure → `perfect-freehand` `getStroke(points, { size, thinning: 0.4, smoothing: 0.5, streamline: 0.5, simulatePressure: !pressure })`, polygon filled on an offscreen canvas in gray `value` with `globalAlpha=opacity`; hardness<1 → `filter: blur(size*(1-hardness)/2)`; composite `source-over` for brush; result read back only for the dirty rect into `MaskBitmap`; push to `MaskHistory`. Shortcuts: B brush, E eraser, G gradient, R rect, O ellipse, P polygon, F fill, [ ] size, Ctrl+Z/Y, X swap value. Canvas size controls + "New blank mask". Live preview updates via `setMask` throttled.
-- [ ] **Step 4: Verify manually, test, commit** `feat(draw): canvas mask editor with brushes, shapes, fill, undo`
+- [x] **Step 1: Tests** for each draw op (pixel checks + returned rect), floodFill tolerance (stops at |Δ|>tol), history undo/redo restore exact pixels and cap.
+- [x] **Step 2: Implement.**
+- [x] **Step 3: UI** (design skill): `DrawCanvas` renders mask to a `<canvas>` scaled with zoom/pan (wheel zoom, space+drag / middle-drag pan). Tools: brush, eraser (brush with value 0), gradient, rect, ellipse, polygon, fill, smudge (local blur brush via `ctx.filter`), picker. Brush: pointer events with pressure → `perfect-freehand` `getStroke(points, { size, thinning: 0.4, smoothing: 0.5, streamline: 0.5, simulatePressure: !pressure })`, polygon filled on an offscreen canvas in gray `value` with `globalAlpha=opacity`; hardness<1 → `filter: blur(size*(1-hardness)/2)`; composite `source-over` for brush; result read back only for the dirty rect into `MaskBitmap`; push to `MaskHistory`. Shortcuts: B brush, E eraser, G gradient, R rect, O ellipse, P polygon, F fill, [ ] size, Ctrl+Z/Y, X swap value. Canvas size controls + "New blank mask". Live preview updates via `setMask` throttled.
+- [x] **Step 4: Verify manually, test, commit** `feat(draw): canvas mask editor with brushes, shapes, fill, undo`
 
 ---
 
@@ -618,10 +618,10 @@ addLayer(mask, name); updateLayer(id, patch); removeLayer(id); flattenLayers(): 
 finishing: { levels; blur; feather; invert; thresholdOn; threshold; flipX; flipY }; setFinishing(patch); effectiveMask(): MaskBitmap  // memoised: flatten → finishing ops
 ```
 
-- [ ] **Step 1: Tests**: levels identity/gamma; invert; threshold; blur preserves mean of a constant image and spreads a spike symmetrically; feather leaves interior 255; compose each mode with offset and opacity; histogram sums to pixel count.
-- [ ] **Step 2: Implement.**
-- [ ] **Step 3: UI**: `FinishingPanel` (sliders for levels/gamma/blur/feather, invert, threshold, flips, histogram sparkline, "Bake" applies finishing into base and resets controls); layers list (compose mode, offset nudge, opacity, visibility, reorder, delete). Render uses `effectiveMask()`. Mask export: PNG download (`encodeMaskPng`) + "Save to library" (`assetsInsert('masks', {...source, source_params})`). `MaskGallery` in Library tab (same `AssetCard`), "Use" sets mask, "Add as layer", import PNG/JPG via drop/file → `maskFromRgba`. Drag-drop image anywhere onto workspace → import as mask layer.
-- [ ] **Step 4: Verify, test, commit** `feat(mask): finishing ops, layer compose, mask library and PNG export/import`
+- [x] **Step 1: Tests**: levels identity/gamma; invert; threshold; blur preserves mean of a constant image and spreads a spike symmetrically; feather leaves interior 255; compose each mode with offset and opacity; histogram sums to pixel count.
+- [x] **Step 2: Implement.**
+- [x] **Step 3: UI**: `FinishingPanel` (sliders for levels/gamma/blur/feather, invert, threshold, flips, histogram sparkline, "Bake" applies finishing into base and resets controls); layers list (compose mode, offset nudge, opacity, visibility, reorder, delete). Render uses `effectiveMask()`. Mask export: PNG download (`encodeMaskPng`) + "Save to library" (`assetsInsert('masks', {...source, source_params})`). `MaskGallery` in Library tab (same `AssetCard`), "Use" sets mask, "Add as layer", import PNG/JPG via drop/file → `maskFromRgba`. Drag-drop image anywhere onto workspace → import as mask layer.
+- [x] **Step 4: Verify, test, commit** `feat(mask): finishing ops, layer compose, mask library and PNG export/import`
 
 ---
 
@@ -640,10 +640,10 @@ export function depthBufferToMask(z: Float32Array, width: number, height: number
 // perspective: linearise zNdc → eye depth before ranging. near/far default to min/max of finite values.
 ```
 
-- [ ] **Step 1: Tests**: parse cube OBJ (8 v, 6 quad faces → 12 tris), negative indices, `f 1/1/1 2/2/2 3/3/3`, ngon fan count; normalize bounds; rasterize a unit quad facing an ortho camera → centre pixel finite, corner outside empty; nearer triangle wins; `depthBufferToMask` maps nearest → 255, farthest → 1+ (never 0 for covered pixels; empty → 0).
-- [ ] **Step 2: Implement** (edge-function triangle rasterizer with top-left rule, bbox-clipped; back-face culling off).
-- [ ] **Step 3: UI**: drop/open `.obj` → parse in a worker-less path (parse is fast; if > 2 MB run in stereogram worker via new `parseObj` method). `ObjViewport` (r3f `Canvas`, `OrbitControls`, ortho camera default with perspective toggle, mesh shown with `MeshNormalMaterial`, grid). Bake: read `camera.projectionMatrix × camera.matrixWorldInverse` → `rasterizeDepth` at output size (in worker: add `bakeObj(mesh, viewProj, w, h, opts)` to `StereogramApi`), sliders near/far (auto by default), invert, preview, "Bake to mask". Mesh normalised; `Rotate 90°` buttons.
-- [ ] **Step 4: Verify with a real OBJ, test, commit** `feat(obj): OBJ import, 3D viewport and depth bake`
+- [x] **Step 1: Tests**: parse cube OBJ (8 v, 6 quad faces → 12 tris), negative indices, `f 1/1/1 2/2/2 3/3/3`, ngon fan count; normalize bounds; rasterize a unit quad facing an ortho camera → centre pixel finite, corner outside empty; nearer triangle wins; `depthBufferToMask` maps nearest → 255, farthest → 1+ (never 0 for covered pixels; empty → 0).
+- [x] **Step 2: Implement** (edge-function triangle rasterizer with top-left rule, bbox-clipped; back-face culling off).
+- [x] **Step 3: UI**: drop/open `.obj` → parse in a worker-less path (parse is fast; if > 2 MB run in stereogram worker via new `parseObj` method). `ObjViewport` (r3f `Canvas`, `OrbitControls`, ortho camera default with perspective toggle, mesh shown with `MeshNormalMaterial`, grid). Bake: read `camera.projectionMatrix × camera.matrixWorldInverse` → `rasterizeDepth` at output size (in worker: add `bakeObj(mesh, viewProj, w, h, opts)` to `StereogramApi`), sliders near/far (auto by default), invert, preview, "Bake to mask". Mesh normalised; `Rotate 90°` buttons.
+- [x] **Step 4: Verify with a real OBJ, test, commit** `feat(obj): OBJ import, 3D viewport and depth bake`
 
 ---
 
@@ -671,11 +671,11 @@ export function modelBaseUrl(): string; // new URL('models/', document.baseURI o
 // depth.worker.ts (comlink): loadDepth(modelId, device), estimateDepth(img): Promise<DepthMap>, status(), and (Task 11) loadSam, setSamImage, segment
 ```
 
-- [ ] **Step 1: `fetch-models.mjs`**: for each `MODELS` entry download from `https://huggingface.co/{repo}/resolve/main/{file}` to `public/models/{repo}/{file}` (config.json, preprocessor_config.json, onnx/model_q4f16.onnx, onnx/model_fp16.onnx; base: onnx/model_q4f16.onnx; slimsam: config.json, preprocessor_config.json, onnx/vision_encoder_quantized.onnx, onnx/prompt_encoder_mask_decoder_quantized.onnx, plus fp16 pair). Resume/skip existing by size; progress bar; copy `node_modules/onnxruntime-web/dist/*.wasm` and `*.mjs` into `public/models/ort/`; write `public/models/manifest.json` `{ models: [{id, files:[{path,size}]}], ort: true, fetchedAt }`. Flags: `--base` include Base, `--all` everything.
-- [ ] **Step 2: Tests** for `normalizeDepth`, `depthToMask` (near/far clip, swap, invert, background mask forcing 0), `FakeDepthEstimator` shape.
-- [ ] **Step 3: Implement** core + worker. WebGPU: `'gpu' in navigator` in worker → `device:'webgpu'` else `'wasm'`; fall back to wasm on error. Cache: `Map<hash(image bytes)+modelId, DepthMap>` in worker.
-- [ ] **Step 4: UI** (design skill): `DepthPanel` steps: (1) import image (file/paste/drop); (2) ROI: `RoiEditor` with rect crop handles and lasso (polygon) — crop applies before inference, lasso becomes `background` mask; (3) model select (Small/Base, dtype) + `ModelStatus` (shows "Models not found — run `npm run fetch-models`" when `models/manifest.json` 404s; progress bars while loading; device badge); "Estimate depth"; (4) `DepthClip`: histogram with near/far handles, invert, "background = far threshold" toggle, "flip"; live mask preview; "Use as mask" → `setMask` with `source:'depth'`. Mock mode: `location.search.includes('mock-ml')` → `FakeDepthEstimator` in main thread.
-- [ ] **Step 5: Verify with real models (Chromium WebGPU + wasm fallback), test, commit** `feat(depth): Depth Anything V2 in-browser depth estimation with ROI and clipping`
+- [x] **Step 1: `fetch-models.mjs`**: for each `MODELS` entry download from `https://huggingface.co/{repo}/resolve/main/{file}` to `public/models/{repo}/{file}` (config.json, preprocessor_config.json, onnx/model_q4f16.onnx, onnx/model_fp16.onnx; base: onnx/model_q4f16.onnx; slimsam: config.json, preprocessor_config.json, onnx/vision_encoder_quantized.onnx, onnx/prompt_encoder_mask_decoder_quantized.onnx, plus fp16 pair). Resume/skip existing by size; progress bar; copy `node_modules/onnxruntime-web/dist/*.wasm` and `*.mjs` into `public/models/ort/`; write `public/models/manifest.json` `{ models: [{id, files:[{path,size}]}], ort: true, fetchedAt }`. Flags: `--base` include Base, `--all` everything.
+- [x] **Step 2: Tests** for `normalizeDepth`, `depthToMask` (near/far clip, swap, invert, background mask forcing 0), `FakeDepthEstimator` shape.
+- [x] **Step 3: Implement** core + worker. WebGPU: `'gpu' in navigator` in worker → `device:'webgpu'` else `'wasm'`; fall back to wasm on error. Cache: `Map<hash(image bytes)+modelId, DepthMap>` in worker.
+- [x] **Step 4: UI** (design skill): `DepthPanel` steps: (1) import image (file/paste/drop); (2) ROI: `RoiEditor` with rect crop handles and lasso (polygon) — crop applies before inference, lasso becomes `background` mask; (3) model select (Small/Base, dtype) + `ModelStatus` (shows "Models not found — run `npm run fetch-models`" when `models/manifest.json` 404s; progress bars while loading; device badge); "Estimate depth"; (4) `DepthClip`: histogram with near/far handles, invert, "background = far threshold" toggle, "flip"; live mask preview; "Use as mask" → `setMask` with `source:'depth'`. Mock mode: `location.search.includes('mock-ml')` → `FakeDepthEstimator` in main thread.
+- [x] **Step 5: Verify with real models (Chromium WebGPU + wasm fallback), test, commit** `feat(depth): Depth Anything V2 in-browser depth estimation with ROI and clipping`
 
 ---
 
@@ -693,9 +693,9 @@ export class FakeSegmenter implements Segmenter {} // flood-fill by colour dista
 //   segment → model({ ...embeddings, input_points: Tensor[1,1,N,2], input_labels: Tensor[1,1,N] }) → processor.post_process_masks(pred_masks, original_sizes, reshaped_input_sizes) → pick best by iou_scores → MaskBitmap
 ```
 
-- [ ] **Step 1: Test `FakeSegmenter`** on synthetic two-colour image. Implement fake + transformers impl + worker methods `loadSam`, `setSamImage`, `segment`.
-- [ ] **Step 2: UI**: in `RoiEditor` add "Segment" mode: left-click adds + point, right-click/alt adds − point; overlay mask tinted; "Use segment as foreground" sets `background = invert(segMask)`; combine with lasso via `max`. Mock mode uses `FakeSegmenter`.
-- [ ] **Step 3: Verify, test, commit** `feat(sam): point-prompt segmentation for depth background removal`
+- [x] **Step 1: Test `FakeSegmenter`** on synthetic two-colour image. Implement fake + transformers impl + worker methods `loadSam`, `setSamImage`, `segment`.
+- [x] **Step 2: UI**: in `RoiEditor` add "Segment" mode: left-click adds + point, right-click/alt adds − point; overlay mask tinted; "Use segment as foreground" sets `background = invert(segMask)`; combine with lasso via `max`. Mock mode uses `FakeSegmenter`.
+- [x] **Step 3: Verify, test, commit** `feat(sam): point-prompt segmentation for depth background removal`
 
 ---
 
@@ -711,18 +711,18 @@ export function encodeStereogramPng(img: RgbaBitmap, meta: StereogramMetadata): 
 export function readStereogramMetadata(png: Uint8Array): StereogramMetadata | null;
 ```
 
-- [ ] **Step 1: Tests** round-trip metadata; missing chunk → null; malformed JSON → null.
-- [ ] **Step 2: Export menu**: PNG (with metadata), JPEG (quality slider, no metadata), Mask PNG (8-bit; 16-bit when a `DepthMap` is the current source), Pattern PNG, Library `.sqlite`. Import `.sqlite` → `importDatabase` → summary toast → refresh galleries. Drop a stereogram PNG with metadata onto workspace → restore params (+ mask/pattern if ids exist). Projects: "Save project" (mask saved if unsaved, params, pattern id) and project list in Library.
-- [ ] **Step 3: Verify, test, commit** `feat(library): sqlite export/import, stereogram metadata, projects`
+- [x] **Step 1: Tests** round-trip metadata; missing chunk → null; malformed JSON → null.
+- [x] **Step 2: Export menu**: PNG (with metadata), JPEG (quality slider, no metadata), Mask PNG (8-bit; 16-bit when a `DepthMap` is the current source), Pattern PNG, Library `.sqlite`. Import `.sqlite` → `importDatabase` → summary toast → refresh galleries. Drop a stereogram PNG with metadata onto workspace → restore params (+ mask/pattern if ids exist). Projects: "Save project" (mask saved if unsaved, params, pattern id) and project list in Library.
+- [x] **Step 3: Verify, test, commit** `feat(library): sqlite export/import, stereogram metadata, projects`
 
 ---
 
 ### Task 13: Polish and verification
 
-- [ ] Keyboard shortcuts help dialog; empty states; error boundaries; toast system; responsive layout down to 1024 px.
-- [ ] README: full feature docs, model fetch instructions, offline note, browser matrix, licence/NOTICE.
-- [ ] Run full verification from spec: `npm test`, `npm run build`, `npm run serve` → http://localhost; check random-dot & pattern render; text/draw/OBJ/depth (± SAM) masks; save/load; exports; reload persistence; DevTools Network shows only same-origin requests.
-- [ ] Commit `chore: polish, docs, verification`
+- [x] Keyboard shortcuts help dialog; empty states; error boundaries; toast system; responsive layout down to 1024 px.
+- [x] README: full feature docs, model fetch instructions, offline note, browser matrix, licence/NOTICE.
+- [x] Run full verification from spec: `npm test`, `npm run build`, `npm run serve` → http://localhost; check random-dot & pattern render; text/draw/OBJ/depth (± SAM) masks; save/load; exports; reload persistence; DevTools Network shows only same-origin requests.
+- [x] Commit `chore: polish, docs, verification`
 
 ---
 
