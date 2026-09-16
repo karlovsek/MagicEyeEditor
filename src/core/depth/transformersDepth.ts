@@ -1,4 +1,4 @@
-import { env, pipeline, RawImage } from '@huggingface/transformers';
+import { AutoProcessor, env, pipeline, RawImage } from '@huggingface/transformers';
 import type { RgbaBitmap } from '../mask/types';
 import { resizeDepth } from './postprocess';
 import type { DepthEstimator, DepthMap, Device, ProgressCallback } from './types';
@@ -42,11 +42,17 @@ export class TransformersDepthEstimator implements DepthEstimator {
   ) {}
 
   async load(onProgress?: ProgressCallback): Promise<void> {
+    const progress_callback = forwardProgress(onProgress);
     this.pipe = await (pipeline as Loose)('depth-estimation', this.repo, {
       dtype: this.dtype,
       device: this.device,
-      progress_callback: forwardProgress(onProgress),
+      progress_callback,
     });
+    // With locally served models the pipeline factory cannot list the repo's files and may skip the
+    // image processor; load it explicitly so `pipe(image)` has something to preprocess with.
+    if (typeof this.pipe.processor !== 'function') {
+      this.pipe.processor = await (AutoProcessor as Loose).from_pretrained(this.repo, { progress_callback });
+    }
   }
 
   async estimate(img: RgbaBitmap): Promise<DepthMap> {
