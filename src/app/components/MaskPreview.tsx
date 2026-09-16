@@ -3,7 +3,7 @@ import { useStore } from '@/app/store';
 import { drawMaskToCanvas } from '@/app/lib/imageio';
 
 export function MaskPreview() {
-  const mask = useStore((s) => s.mask);
+  const mask = useStore((s) => s.effectiveMask);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (ref.current) drawMaskToCanvas(ref.current, mask);

@@ -16,6 +16,8 @@ interface AssetGridProps {
   tiled?: boolean;
   /** Rendered above the grid (e.g. sample shapes). */
   children?: React.ReactNode;
+  /** Extra per-asset menu items. */
+  extraActions?: (asset: AssetSummary) => React.ReactNode;
 }
 
 const FILTERS: { value: LibraryFilter; label: string }[] = [
@@ -24,7 +26,7 @@ const FILTERS: { value: LibraryFilter; label: string }[] = [
   { value: 'mine', label: 'Mine' },
 ];
 
-export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText, tiled, children }: AssetGridProps) {
+export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText, tiled, children, extraActions }: AssetGridProps) {
   const query = useStore((s) => s.libraryQuery);
   const setQuery = useStore((s) => s.setLibraryQuery);
   const filter = useStore((s) => s.libraryFilter);
@@ -93,7 +95,15 @@ export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {assets.map((a) => (
-            <AssetCard key={a.id} kind={kind} asset={a} selected={a.id === selectedId} onUse={() => onUse(a.id)} tiled={tiled} />
+            <AssetCard
+              key={a.id}
+              kind={kind}
+              asset={a}
+              selected={a.id === selectedId}
+              onUse={() => onUse(a.id)}
+              tiled={tiled}
+              extraActions={extraActions?.(a)}
+            />
           ))}
         </div>
       )}

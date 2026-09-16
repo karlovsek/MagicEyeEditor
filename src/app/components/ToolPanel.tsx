@@ -3,6 +3,7 @@ import { ScrollArea } from '@/app/components/ui';
 import { LibraryPanel } from '@/app/features/library/LibraryPanel';
 import { TextMaskPanel } from '@/app/features/mask-text/TextMaskPanel';
 import { DrawPanel } from '@/app/features/mask-draw/DrawPanel';
+import { FinishingPanel } from '@/app/features/finishing/FinishingPanel';
 
 const TITLES: Record<Tool, { title: string; blurb: string }> = {
   library: { title: 'Library', blurb: 'Patterns and masks you can reuse.' },
@@ -10,7 +11,7 @@ const TITLES: Record<Tool, { title: string; blurb: string }> = {
   draw: { title: 'Draw', blurb: 'Paint depth directly with brushes and shapes.' },
   obj: { title: '3D model', blurb: 'Import a Wavefront OBJ and bake its depth.' },
   depth: { title: 'Photo depth', blurb: 'Estimate depth from a photo, entirely in your browser.' },
-  finishing: { title: 'Finishing', blurb: 'Levels, blur, and layer blending before rendering.' },
+  finishing: { title: 'Finishing', blurb: 'Levels, edges and layers, then save or export.' },
 };
 
 function ComingSoon({ what }: { what: string }) {
@@ -29,6 +30,8 @@ function Body({ tool }: { tool: Tool }) {
       return <TextMaskPanel />;
     case 'draw':
       return <DrawPanel />;
+    case 'finishing':
+      return <FinishingPanel />;
     default:
       return <ComingSoon what={TITLES[tool].title} />;
   }

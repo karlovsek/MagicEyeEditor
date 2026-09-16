@@ -64,12 +64,12 @@ export const createRenderSlice: SliceCreator<RenderSlice> = (set, get) => ({
     previewTimer = setTimeout(async () => {
       previewTimer = null;
       const gen = ++previewGeneration;
-      const { mask, params, pattern } = get();
+      const { effectiveMask, params, pattern } = get();
       const { params: pp, scale } = previewParams(params);
       set({ rendering: true });
       const t0 = performance.now();
       try {
-        const img = await stereogramWorker().render(mask, pp, pattern);
+        const img = await stereogramWorker().render(effectiveMask, pp, pattern);
         if (gen !== previewGeneration) return; // a newer request superseded this one
         set({ preview: img, previewScale: scale, lastRenderMs: Math.round(performance.now() - t0) });
       } finally {
@@ -79,7 +79,7 @@ export const createRenderSlice: SliceCreator<RenderSlice> = (set, get) => ({
   },
 
   async renderFull() {
-    const { mask, params, pattern } = get();
-    return stereogramWorker().render(mask, params, pattern);
+    const { effectiveMask, params, pattern } = get();
+    return stereogramWorker().render(effectiveMask, params, pattern);
   },
 });

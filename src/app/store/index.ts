@@ -16,6 +16,6 @@ export const useStore = create<AppState>()((...a) => ({
 
 export type { AppState } from './types';
 export type { Tool, WorkspaceView } from './uiSlice';
-export type { MaskSource } from './maskSlice';
+export type { MaskSource, MaskLayer, Finishing } from './maskSlice';
 export type { AppSettings, Theme } from './settingsSlice';
 export type { LibraryFilter } from './librarySlice';

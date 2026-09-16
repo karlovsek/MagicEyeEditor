@@ -5,7 +5,7 @@ export function StatusBar() {
   const params = useStore((s) => s.params);
   const ms = useStore((s) => s.lastRenderMs);
   const scale = useStore((s) => s.previewScale);
-  const mask = useStore((s) => s.mask);
+  const mask = useStore((s) => s.effectiveMask);
   const dbStatus = useStore((s) => s.dbStatus);
   const persistence = useStore((s) => s.persistence);
   const s0 = farSeparation(params);
