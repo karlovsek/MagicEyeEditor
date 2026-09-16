@@ -4,11 +4,20 @@ import { drawRgbaToCanvas } from '@/app/lib/imageio';
 import { cn } from '@/app/lib/cn';
 import { useDepthStore } from './depthStore';
 
-/** Shows the source photo; drag a crop rectangle or click out a lasso around the subject. */
+const HINTS = {
+  none: 'Pick Crop, Lasso or Select subject in the panel to mark a region',
+  crop: 'Drag to crop',
+  lasso: 'Click around the subject, double-click to finish, Esc clears',
+  segment: 'Click the subject to include it, right-click (or Alt-click) to exclude, Esc clears',
+} as const;
+
+/** Shows the source photo; drag a crop, click out a lasso or place segmentation points. */
 export function RoiEditor() {
   const image = useDepthStore((s) => s.image);
   const crop = useDepthStore((s) => s.crop);
   const lasso = useDepthStore((s) => s.lasso);
+  const samPoints = useDepthStore((s) => s.samPoints);
+  const samMask = useDepthStore((s) => s.samMask);
   const tool = useDepthStore((s) => s.roiTool);
   const set = useDepthStore((s) => s.set);
   const imgRef = useRef<HTMLCanvasElement>(null);
@@ -37,6 +46,24 @@ export function RoiEditor() {
     const ctx = o.getContext('2d')!;
     ctx.clearRect(0, 0, o.width, o.height);
     const lw = Math.max(1, image.width / 400);
+
+    // Segmentation result, tinted, positioned at the crop origin.
+    if (samMask) {
+      const ox = crop?.x ?? 0;
+      const oy = crop?.y ?? 0;
+      const tint = ctx.createImageData(samMask.width, samMask.height);
+      for (let i = 0; i < samMask.data.length; i++) {
+        if (samMask.data[i]) {
+          const p = i * 4;
+          tint.data[p] = 235;
+          tint.data[p + 1] = 90;
+          tint.data[p + 2] = 170;
+          tint.data[p + 3] = 110;
+        }
+      }
+      ctx.putImageData(tint, ox, oy);
+    }
+
     const rect = draft ?? crop;
     if (rect) {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
@@ -68,7 +95,16 @@ export function RoiEditor() {
         ctx.fill();
       }
     }
-  }, [image, crop, draft, lasso, tool, hover]);
+    for (const p of samPoints) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5 * lw, 0, Math.PI * 2);
+      ctx.fillStyle = p.label === 1 ? '#3ddc97' : '#ff5d5d';
+      ctx.fill();
+      ctx.lineWidth = lw * 1.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    }
+  }, [image, crop, draft, lasso, tool, hover, samPoints, samMask]);
 
   useEffect(() => {
     drawOverlay();
@@ -76,7 +112,9 @@ export function RoiEditor() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && tool === 'lasso') set({ lasso: [] });
+      if (e.key !== 'Escape') return;
+      if (tool === 'lasso') set({ lasso: [] });
+      if (tool === 'segment') set({ samPoints: [], samMask: null });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -85,14 +123,16 @@ export function RoiEditor() {
   if (!image) return null;
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
     const p = toImage(e);
-    if (tool === 'crop') {
+    if (tool === 'crop' && e.button === 0) {
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       drag.current = { x0: p.x, y0: p.y };
       setDraft({ x: p.x, y: p.y, w: 0, h: 0 });
-    } else if (tool === 'lasso') {
+    } else if (tool === 'lasso' && e.button === 0) {
       set({ lasso: [...lasso, p] });
+    } else if (tool === 'segment' && (e.button === 0 || e.button === 2)) {
+      const label: 0 | 1 = e.button === 2 || e.altKey ? 0 : 1;
+      set({ samPoints: [...samPoints, { x: Math.round(p.x), y: Math.round(p.y), label }] });
     }
   };
 
@@ -108,7 +148,9 @@ export function RoiEditor() {
   const onPointerUp = () => {
     if (drag.current && draft) {
       drag.current = null;
-      if (draft.w >= 8 && draft.h >= 8) set({ crop: { x: Math.round(draft.x), y: Math.round(draft.y), w: Math.round(draft.w), h: Math.round(draft.h) } });
+      if (draft.w >= 8 && draft.h >= 8) {
+        set({ crop: { x: Math.round(draft.x), y: Math.round(draft.y), w: Math.round(draft.w), h: Math.round(draft.h) }, samMask: null, depth: null });
+      }
       setDraft(null);
     }
   };
@@ -120,15 +162,14 @@ export function RoiEditor() {
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={() => setHover(null)}
+      onContextMenu={(e) => e.preventDefault()}
       onDoubleClick={() => tool === 'lasso' && lasso.length >= 3 && set({ roiTool: 'none' })}
     >
       <div className="relative max-h-full max-w-full" style={{ aspectRatio: `${image.width} / ${image.height}` }}>
         <canvas ref={imgRef} className="block max-h-full max-w-full rounded-sm shadow-2xl" style={{ aspectRatio: `${image.width} / ${image.height}` }} />
         <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 size-full" />
       </div>
-      <div className="pointer-events-none absolute right-2 bottom-2 rounded-full bg-panel/80 px-2 py-0.5 text-[11px] text-muted backdrop-blur">
-        {tool === 'crop' ? 'Drag to crop' : tool === 'lasso' ? 'Click around the subject, double-click to finish, Esc clears' : 'Pick Crop or Lasso in the panel to mark a region'}
-      </div>
+      <div className="pointer-events-none absolute right-2 bottom-2 rounded-full bg-panel/80 px-2 py-0.5 text-[11px] text-muted backdrop-blur">{HINTS[tool]}</div>
     </div>
   );
 }

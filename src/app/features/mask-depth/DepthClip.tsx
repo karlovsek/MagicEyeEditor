@@ -17,6 +17,7 @@ export function DepthClip({ result }: Props) {
   const bgMode = useDepthStore((s) => s.bgMode);
   const bgThreshold = useDepthStore((s) => s.bgThreshold);
   const hasLasso = useDepthStore((s) => s.lasso.length >= 3);
+  const hasSegment = useDepthStore((s) => s.samMask !== null);
   const set = useDepthStore((s) => s.set);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -41,6 +42,7 @@ export function DepthClip({ result }: Props) {
     { value: 'none', label: 'Keep all' },
     { value: 'threshold', label: 'Far cut-off' },
     ...(hasLasso ? [{ value: 'lasso' as const, label: 'Lasso' }] : []),
+    ...(hasSegment ? [{ value: 'segment' as const, label: 'Subject' }] : []),
   ];
 
   return (
@@ -55,7 +57,7 @@ export function DepthClip({ result }: Props) {
         </div>
       </Field>
       <SwitchRow label="Flip near and far" checked={invert} onCheckedChange={(v) => set({ invert: v })} />
-      <Field label="Background">
+      <Field label="Background" hint="What becomes 0 (the far plane) regardless of estimated depth.">
         <Segmented<BackgroundMode> value={bgMode} onValueChange={(v) => set({ bgMode: v })} options={bgOptions} size="sm" className="w-full" />
       </Field>
       {bgMode === 'threshold' && (

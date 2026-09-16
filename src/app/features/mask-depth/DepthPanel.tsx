@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Crop, ImagePlus, Lasso, Sparkles, X } from 'lucide-react';
+import { Crop, ImagePlus, Lasso, MousePointerClick, Sparkles, X } from 'lucide-react';
 import { Button, Field, Section, Segmented, SimpleSelect } from '@/app/components/ui';
-import { availableDtypes, depthModels, depthToMask, normalizeDepth, type ModelsManifest } from '@/core/depth';
+import { availableDtypes, depthModels, depthToMask, MODELS, normalizeDepth, type ModelsManifest } from '@/core/depth';
 import { createMask } from '@/core/mask/create';
 import { cropRgba } from '@/core/mask/crop';
 import { fillPolygon } from '@/core/mask/draw';
@@ -24,6 +24,7 @@ export function DepthPanel() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
   const fileRef = useRef<HTMLInputElement>(null);
+  const segTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (view === 'stereogram') setView('split');
@@ -54,19 +55,24 @@ export function DepthPanel() {
       imageKey: quickHash(rgba.data, `${rgba.width}x${rgba.height}`),
       crop: null,
       lasso: [],
+      samPoints: [],
+      samMask: null,
       depth: null,
       status: 'idle',
       error: null,
       roiTool: 'none',
+      bgMode: 'none',
     });
   };
 
   const models = depthModels();
   const manifest = typeof d.manifest === 'object' && d.manifest ? (d.manifest as ModelsManifest) : null;
-  const repo = settings.depthModel;
-  const spec = models.find((m) => m.repo === repo) ?? models[0];
+  const spec = models.find((m) => m.repo === settings.depthModel) ?? models[0];
   const dtypes = isMockMl() ? spec.dtypes : availableDtypes(spec, manifest);
   const dtype = dtypes.includes(settings.depthDtype) ? settings.depthDtype : (dtypes[0] ?? settings.depthDtype);
+  const samSpec = MODELS.find((m) => m.kind === 'sam' && m.repo === settings.samModel) ?? MODELS.find((m) => m.kind === 'sam')!;
+  const samDtypes = isMockMl() ? samSpec.dtypes : availableDtypes(samSpec, manifest);
+  const samAvailable = samDtypes.length > 0;
 
   const region = useMemo(() => (d.image ? cropRgba(d.image, d.crop) : null), [d.image, d.crop]);
   const regionKey = d.imageKey + JSON.stringify(d.crop);
@@ -75,6 +81,30 @@ export function DepthPanel() {
     if (!region) return;
     void d.estimate(spec.repo, dtype, region, regionKey);
   };
+
+  // Segmentation follows the prompt points (debounced so rapid clicks coalesce).
+  const samPoints = d.samPoints;
+  const segment = d.segment;
+  const samRepo = samSpec.repo;
+  const samDtype = samDtypes[0] ?? 'q8';
+  useEffect(() => {
+    if (!region) return;
+    if (import.meta.env.DEV) console.debug('[depth] segmentation effect', samPoints.length, 'points');
+    if (segTimer.current) clearTimeout(segTimer.current);
+    segTimer.current = setTimeout(() => {
+      segTimer.current = null;
+      void segment(samRepo, samDtype, region, regionKey, samPoints);
+    }, 200);
+    return () => {
+      if (segTimer.current) clearTimeout(segTimer.current);
+    };
+  }, [samPoints, region, regionKey, segment, samRepo, samDtype]);
+
+  // Once a segment exists, default the background mode to it.
+  useEffect(() => {
+    if (d.samMask && d.bgMode === 'none') d.set({ bgMode: 'segment' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.samMask]);
 
   // Resulting mask: depth → clip → background handling. Recomputed live and pushed to the store.
   const result: MaskBitmap | null = useMemo(() => {
@@ -92,14 +122,23 @@ export function DepthPanel() {
       const cut = d.invert ? 1 - d.bgThreshold : d.bgThreshold;
       for (let i = 0; i < n.data.length; i++) bg.data[i] = (d.invert ? n.data[i] <= cut : n.data[i] >= cut) ? 255 : 0;
       background = bg;
+    } else if (d.bgMode === 'segment' && d.samMask) {
+      background = d.samMask;
     }
     return depthToMask(d.depth, { near: d.near, far: d.far, invert: d.invert, background });
-  }, [d.depth, d.image, d.near, d.far, d.invert, d.bgMode, d.bgThreshold, d.lasso, d.crop]);
+  }, [d.depth, d.image, d.near, d.far, d.invert, d.bgMode, d.bgThreshold, d.lasso, d.crop, d.samMask]);
 
   useEffect(() => {
     if (result) setMask(result, { name: `Photo: ${d.imageName ?? 'depth'}`, source: 'depth', params: null, id: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
+
+  const roiOptions: { value: RoiTool; label: React.ReactNode; title?: string }[] = [
+    { value: 'none', label: 'Whole' },
+    { value: 'crop', label: <><Crop /> Crop</>, title: 'Drag a rectangle' },
+    { value: 'lasso', label: <><Lasso /> Lasso</>, title: 'Outline the subject' },
+    ...(samAvailable ? [{ value: 'segment' as const, label: <><MousePointerClick /> Subject</>, title: 'Click the subject; the model finds its outline' }] : []),
+  ];
 
   return (
     <div className="flex flex-col gap-5 p-4">
@@ -140,35 +179,33 @@ export function DepthPanel() {
 
       {d.image && (
         <Section title="Region">
-          <Segmented<RoiTool>
-            value={d.roiTool}
-            onValueChange={(roiTool) => d.set({ roiTool })}
-            options={[
-              { value: 'none', label: 'Whole photo' },
-              { value: 'crop', label: <><Crop /> Crop</>, title: 'Drag a rectangle' },
-              { value: 'lasso', label: <><Lasso /> Lasso</>, title: 'Outline the subject' },
-            ]}
-            size="sm"
-            className="w-full"
-            aria-label="Region tool"
-          />
+          <Segmented<RoiTool> value={d.roiTool} onValueChange={(roiTool) => d.set({ roiTool })} options={roiOptions} size="sm" className="w-full" aria-label="Region tool" />
           <div className="flex flex-wrap gap-2 text-[11px] text-muted">
-            {d.crop ? (
-              <Button size="sm" variant="ghost" onClick={() => d.set({ crop: null, depth: null })}>
+            {d.crop && (
+              <Button size="sm" variant="ghost" onClick={() => d.set({ crop: null, depth: null, samMask: null })}>
                 <X /> Crop {d.crop.w}×{d.crop.h}
               </Button>
-            ) : (
-              <span className="self-center">No crop.</span>
             )}
-            {d.lasso.length > 0 ? (
+            {d.lasso.length > 0 && (
               <Button size="sm" variant="ghost" onClick={() => d.set({ lasso: [], bgMode: d.bgMode === 'lasso' ? 'none' : d.bgMode })}>
                 <X /> Lasso ({d.lasso.length} points)
               </Button>
-            ) : (
-              <span className="self-center">No lasso.</span>
             )}
+            {d.samPoints.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => d.set({ samPoints: [], samMask: null, bgMode: d.bgMode === 'segment' ? 'none' : d.bgMode })}>
+                <X /> Subject ({d.samPoints.length} points)
+              </Button>
+            )}
+            {!d.crop && d.lasso.length === 0 && d.samPoints.length === 0 && <span className="self-center">Whole photo is used.</span>}
           </div>
-          <p className="text-[11px] text-muted">Cropping runs the model on just that part. The lasso becomes a background cut-out after estimation.</p>
+          {d.samStatus === 'loading-model' && (
+            <p className="text-[11px] text-muted">
+              Loading the segmentation model{d.samProgress ? ` (${d.samProgress.file}, ${Math.round((d.samProgress.loaded / Math.max(1, d.samProgress.total)) * 100)}%)` : ''}…
+            </p>
+          )}
+          {d.samStatus === 'segmenting' && <p className="text-[11px] text-muted">Finding the subject…</p>}
+          {d.samError && <p className="text-[11px] text-danger">{d.samError}</p>}
+          <p className="text-[11px] text-muted">Cropping runs the model on just that part. A lasso or a selected subject becomes the background cut-out after estimation.</p>
         </Section>
       )}
 
