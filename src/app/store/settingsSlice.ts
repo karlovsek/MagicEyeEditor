@@ -35,7 +35,8 @@ export interface SettingsSlice {
   resetLibrary(): Promise<void>;
 }
 
-const PARAMS_KEY = 'render.params';
+/** Bumped when the defaults change so existing users see the new ones once; older keys are ignored. */
+const PARAMS_KEY = 'render.params.v2';
 const SETTINGS_KEY = 'app.settings';
 
 function applyTheme(theme: Theme) {
@@ -118,7 +119,8 @@ export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) 
   async resetLibrary() {
     await dbWorker().resetDatabase();
     set({ presets: [], settings: DEFAULT_SETTINGS, params: DEFAULT_PARAMS });
+    get().setPattern(null, null, null);
     applyTheme(DEFAULT_SETTINGS.theme);
-    get().requestPreview();
+    await get().importBundled();
   },
 });

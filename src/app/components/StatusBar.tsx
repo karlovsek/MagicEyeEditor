@@ -1,5 +1,5 @@
 import { useStore } from '@/app/store';
-import { farSeparation } from '@/core/stereogram';
+import { viewingInfo } from '@/core/stereogram';
 
 export function StatusBar() {
   const params = useStore((s) => s.params);
@@ -8,7 +8,7 @@ export function StatusBar() {
   const mask = useStore((s) => s.effectiveMask);
   const dbStatus = useStore((s) => s.dbStatus);
   const persistence = useStore((s) => s.persistence);
-  const s0 = farSeparation(params);
+  const info = viewingInfo(params);
   const storage =
     dbStatus === 'pending' ? 'Opening library…' : dbStatus === 'error' ? 'Library unavailable' : persistence === 'opfs' ? 'Library saved locally' : 'Library in memory (snapshot)';
   return (
@@ -19,7 +19,9 @@ export function StatusBar() {
       <span>
         Mask {mask.width}×{mask.height}
       </span>
-      <span>Background period {s0} px</span>
+      <span title="Distance between repeats of the background texture, and how far the nearest points shift between the eyes">
+        Repeat {info.repeatPx} px ≈ {info.repeatCm.toFixed(1)} cm, disparity {info.disparityPx} px
+      </span>
       <span className={dbStatus === 'error' ? 'text-danger' : undefined}>{storage}</span>
       {ms !== null && (
         <span className="ml-auto">

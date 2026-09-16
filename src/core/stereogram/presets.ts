@@ -6,25 +6,32 @@ export interface BuiltinPreset {
   params: Partial<StereogramParams>;
 }
 
+const SCREEN = { dpi: 96, eyeSepInches: 2.5, mu: 1 / 3, depthMin: 0 } as const;
+
 export const PRESETS: BuiltinPreset[] = [
   {
-    name: 'Screen (72 dpi)',
-    description: 'Comfortable on a monitor at arm’s length.',
-    params: { dpi: 72, eyeSepInches: 2.5, mu: 1 / 3, depthMin: 0, depthMax: 1 },
+    name: 'Easy to see',
+    description: 'Screen defaults: 3 cm repeat, gentle 12.5 % disparity.',
+    params: { ...SCREEN, depthMax: 0.65 },
   },
   {
-    name: 'Print (150 dpi)',
-    description: 'Separations scaled for a 150 dpi print.',
-    params: { dpi: 150, eyeSepInches: 2.5, mu: 1 / 3 },
+    name: 'Deeper',
+    description: 'Full depth range; more pop, takes longer to fuse.',
+    params: { ...SCREEN, depthMax: 1 },
   },
   {
-    name: 'Strong depth',
-    description: 'Larger disparity range; harder to fuse but more pop.',
-    params: { mu: 0.5, depthMin: 0, depthMax: 1 },
+    name: 'Subtle',
+    description: 'Shallow relief for busy or detailed masks.',
+    params: { ...SCREEN, depthMax: 0.45 },
   },
   {
-    name: 'Subtle depth',
-    description: 'Gentle relief that is easy to see.',
-    params: { mu: 0.25, depthMin: 0, depthMax: 0.7 },
+    name: 'Print 150 dpi',
+    description: 'Same 3 cm repeat on a 150 dpi print.',
+    params: { ...SCREEN, dpi: 150, depthMax: 0.65 },
+  },
+  {
+    name: 'Print 300 dpi',
+    description: 'Same 3 cm repeat on a 300 dpi print.',
+    params: { ...SCREEN, dpi: 300, depthMax: 0.65 },
   },
 ];

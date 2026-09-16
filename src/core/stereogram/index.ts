@@ -1,6 +1,6 @@
 export * from './types';
 export { mulberry32 } from './prng';
-export { eyeSeparationPx, separation } from './separation';
+export { eyeSeparationPx, separation, viewingInfo, type ViewingInfo } from './separation';
 export { linkScanline } from './link';
 export { randomDotSource, patternSource, parseHexColor, type PixelSource } from './sources';
 export { renderStereogram, prepareDepth, drawHelperDots, farSeparation } from './render';

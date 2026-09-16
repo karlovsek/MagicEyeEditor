@@ -27,6 +27,13 @@ const GROUPS: { title: string; rows: [string, string][] }[] = [
     ],
   },
   {
+    title: 'Stereogram preview',
+    rows: [
+      ['1', 'View at 100 % (one output pixel per screen pixel)'],
+      ['0', 'Fit the preview to the workspace'],
+    ],
+  },
+  {
     title: 'Everywhere',
     rows: [
       ['Drop an image on the canvas', 'Use it as the mask'],

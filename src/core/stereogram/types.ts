@@ -38,22 +38,28 @@ export interface StereogramParams {
   helperDots: boolean;
 }
 
+/**
+ * Defaults tuned to be easy to fuse on a screen at 100 % zoom: 96 CSS px per inch gives a
+ * background repeat of 120 px (≈3.2 cm) and `depthMax: 0.65` keeps the near disparity at
+ * 15 px, 12.5 % of the repeat. A colourful pattern texture is the default; random dots stay
+ * available.
+ */
 export const DEFAULT_PARAMS: StereogramParams = {
   width: 800,
   height: 600,
-  dpi: 72,
+  dpi: 96,
   eyeSepInches: 2.5,
   mu: 1 / 3,
-  mode: 'random-dot',
+  mode: 'pattern',
   viewing: 'parallel',
   invertDepth: false,
   depthMin: 0,
-  depthMax: 1,
+  depthMax: 0.65,
   fit: 'contain',
   randomDot: {
     density: 0.5,
     seed: 1,
-    colored: false,
+    colored: true,
     foreground: '#000000',
     background: '#ffffff',
     palette: ['#e63946', '#f1c40f', '#2a9d8f', '#457b9d', '#8338ec', '#ffffff'],

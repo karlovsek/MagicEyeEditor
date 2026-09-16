@@ -6,7 +6,7 @@ import { createMask } from '../mask/create';
 import type { RgbaBitmap } from '../mask/types';
 
 function params(p: Partial<StereogramParams> = {}): StereogramParams {
-  return { ...DEFAULT_PARAMS, width: 200, height: 4, helperDots: false, ...p };
+  return { ...DEFAULT_PARAMS, width: 200, height: 4, helperDots: false, mode: 'random-dot', ...p };
 }
 
 function pixel(img: RgbaBitmap, x: number, y: number): number[] {
@@ -28,18 +28,32 @@ describe('prepareDepth', () => {
 
   it('inverts depth when requested', () => {
     const m = createMask(2, 2, 0);
-    const d = prepareDepth(m, params({ width: 2, height: 2, invertDepth: true }));
+    const d = prepareDepth(m, params({ width: 2, height: 2, depthMax: 1, invertDepth: true }));
     expect(d[0]).toBeCloseTo(1, 5);
   });
 
   it('flips z for cross-eyed viewing', () => {
     const m = createMask(2, 2, 255);
-    const d = prepareDepth(m, params({ width: 2, height: 2, viewing: 'cross-eyed' }));
+    const d = prepareDepth(m, params({ width: 2, height: 2, depthMax: 1, viewing: 'cross-eyed' }));
     expect(d[0]).toBeCloseTo(0, 5);
   });
 });
 
+describe('DEFAULT_PARAMS', () => {
+  it('defaults to a pattern texture', () => {
+    expect(DEFAULT_PARAMS.mode).toBe('pattern');
+  });
+});
+
 describe('renderStereogram', () => {
+  it('falls back to random dots when the mode is pattern but no pattern is given', () => {
+    const p = params({ mode: 'pattern' });
+    const m = createMask(p.width, p.height, 0);
+    const out = renderStereogram(m, p, null);
+    const dots = renderStereogram(m, { ...p, mode: 'random-dot' });
+    expect(out.data).toEqual(dots.data);
+  });
+
   it('produces a deterministic random-dot image for a seed and a different one for another seed', () => {
     const m = createMask(200, 4, 0);
     const a = renderStereogram(m, params({ randomDot: { ...DEFAULT_PARAMS.randomDot, seed: 7 } }));

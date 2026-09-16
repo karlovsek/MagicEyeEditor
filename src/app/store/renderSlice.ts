@@ -3,7 +3,8 @@ import { DEFAULT_PARAMS, type StereogramParams } from '@/core/stereogram';
 import { stereogramWorker } from '@/app/lib/workers';
 import type { SliceCreator } from './types';
 
-export const PREVIEW_MAX_WIDTH = 720;
+/** Previews up to this many output pixels render at full resolution so 100 % zoom is exact. */
+export const PREVIEW_MAX_PIXELS = 2_500_000;
 
 export interface RenderSlice {
   params: StereogramParams;
@@ -24,9 +25,12 @@ export interface RenderSlice {
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
 let previewGeneration = 0;
 
-/** Scales size and dpi together so separations stay proportional in the preview. */
+/**
+ * Renders at full size up to `PREVIEW_MAX_PIXELS`; above that, scales size and dpi together so
+ * separations stay proportional in the preview.
+ */
 export function previewParams(p: StereogramParams): { params: StereogramParams; scale: number } {
-  const scale = Math.min(1, PREVIEW_MAX_WIDTH / p.width);
+  const scale = Math.min(1, Math.sqrt(PREVIEW_MAX_PIXELS / (p.width * p.height)));
   if (scale === 1) return { params: p, scale };
   return {
     scale,

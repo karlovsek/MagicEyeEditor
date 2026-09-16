@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookmarkPlus, ChevronDown, Trash2 } from 'lucide-react';
+import { BookmarkPlus, ChevronDown, RotateCcw, Trash2 } from 'lucide-react';
 import {
   Button,
   Dialog,
@@ -12,12 +12,13 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@/app/components/ui';
-import { PRESETS, type StereogramParams } from '@/core/stereogram';
+import { DEFAULT_PARAMS, PRESETS, type StereogramParams } from '@/core/stereogram';
 import { useStore } from '@/app/store';
 
 export function PresetsMenu() {
   const presets = useStore((s) => s.presets);
   const applyPreset = useStore((s) => s.applyPreset);
+  const setParams = useStore((s) => s.setParams);
   const savePreset = useStore((s) => s.savePreset);
   const deletePreset = useStore((s) => s.deletePreset);
   const dbReady = useStore((s) => s.dbStatus === 'ready');
@@ -82,6 +83,10 @@ export function PresetsMenu() {
           <DropdownMenuItem onSelect={() => setSaveOpen(true)} disabled={!dbReady}>
             <BookmarkPlus />
             Save current settings…
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setParams(DEFAULT_PARAMS)}>
+            <RotateCcw />
+            Reset to defaults
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
