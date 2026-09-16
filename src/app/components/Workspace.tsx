@@ -7,6 +7,8 @@ import { RoiEditor } from '@/app/features/mask-depth/RoiEditor';
 import { useDepthStore } from '@/app/features/mask-depth/depthStore';
 import { fileToRgba } from '@/app/lib/imageio';
 import { maskFromRgba } from '@/core/mask/convert';
+import { isPng } from '@/core/png';
+import { readStereogramMetadata } from '@/core/stereogram';
 import { cn } from '@/app/lib/cn';
 import { MaskPreview } from './MaskPreview';
 
@@ -22,14 +24,26 @@ export function Workspace() {
   const view = useStore((s) => s.view);
   const tool = useStore((s) => s.activeTool);
   const setMask = useStore((s) => s.setMask);
+  const restoreFromMetadata = useStore((s) => s.restoreFromMetadata);
   const [dragging, setDragging] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const onDrop = async (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
     const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
     if (!file) return;
-    const rgba = await fileToRgba(file);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (isPng(bytes)) {
+      const meta = readStereogramMetadata(bytes);
+      if (meta) {
+        await restoreFromMetadata(meta);
+        setNotice(`Restored settings from ${file.name}${meta.maskName ? ` (${meta.maskName})` : ''}.`);
+        setTimeout(() => setNotice(null), 4000);
+        return;
+      }
+    }
+    const rgba = await fileToRgba(new Blob([bytes as BlobPart], { type: file.type }));
     setMask(maskFromRgba(rgba), { name: file.name.replace(/\.[^.]+$/, ''), source: 'import', params: null, id: null });
   };
 
@@ -49,9 +63,10 @@ export function Workspace() {
       {view !== 'stereogram' && <MaskArea tool={tool} />}
       {dragging && (
         <div className="pointer-events-none absolute inset-4 flex items-center justify-center rounded-md bg-ink/70 text-sm backdrop-blur-sm">
-          Drop an image to use it as the mask
+          Drop an image to use it as the mask, or a MagicEyeEditor PNG to restore its settings
         </div>
       )}
+      {notice && <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 rounded-full bg-panel/90 px-3 py-1 text-xs shadow-lg backdrop-blur">{notice}</div>}
     </div>
   );
 }

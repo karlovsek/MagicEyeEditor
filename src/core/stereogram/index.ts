@@ -5,3 +5,4 @@ export { linkScanline } from './link';
 export { randomDotSource, patternSource, parseHexColor, type PixelSource } from './sources';
 export { renderStereogram, prepareDepth, drawHelperDots, farSeparation } from './render';
 export { PRESETS, type BuiltinPreset } from './presets';
+export { encodeStereogramPng, readStereogramMetadata, METADATA_KEYWORD, type StereogramMetadata } from './metadata';

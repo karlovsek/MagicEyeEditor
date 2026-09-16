@@ -5,6 +5,7 @@ import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
 import { Workspace } from './components/Workspace';
 import { StatusBar } from './components/StatusBar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { RenderPanel } from './features/render/RenderPanel';
 
 export default function App() {
@@ -25,11 +26,19 @@ export default function App() {
   return (
     <TooltipProvider>
       <div className="flex h-full flex-col overflow-hidden bg-ink text-text">
-        <TopBar />
+        <ErrorBoundary area="toolbar">
+          <TopBar />
+        </ErrorBoundary>
         <div className="flex min-h-0 flex-1">
-          <Sidebar />
-          <Workspace />
-          <RenderPanel />
+          <ErrorBoundary area="tool panel">
+            <Sidebar />
+          </ErrorBoundary>
+          <ErrorBoundary area="workspace">
+            <Workspace />
+          </ErrorBoundary>
+          <ErrorBoundary area="render panel">
+            <RenderPanel />
+          </ErrorBoundary>
         </div>
         <StatusBar />
       </div>

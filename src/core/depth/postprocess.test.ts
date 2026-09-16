@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMask } from '../mask/create';
-import { depthHistogram, depthToMask, normalizeDepth, resizeDepth } from './postprocess';
+import { depthHistogram, depthToMask, depthToMask16, normalizeDepth, resizeDepth } from './postprocess';
 import { FakeDepthEstimator } from './fake';
 import { availableDtypes, MODELS, modelByRepo } from './modelRegistry';
 
@@ -34,6 +34,13 @@ describe('depthToMask', () => {
     expect(Array.from(a.data)).toEqual([0, 128, 255]);
     const b = depthToMask(dm(3, 1, [0, 0.5, 1]), { near: 1, far: 0, invert: true });
     expect(Array.from(b.data)).toEqual([255, 128, 0]);
+  });
+
+  it('produces a 16-bit ramp consistent with the 8-bit one', () => {
+    const d = dm(3, 1, [0, 0.5, 1]);
+    const m16 = depthToMask16(d, { near: 1, far: 0 });
+    expect(Array.from(m16.data)).toEqual([0, 32768, 65535]);
+    expect(m16.data[1] >> 8).toBe(depthToMask(d, { near: 1, far: 0 }).data[1]);
   });
 
   it('forces background pixels to 0', () => {

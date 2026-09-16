@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { Download, Eye, Layers2, SquareSplitHorizontal } from 'lucide-react';
-import { Button, Segmented } from '@/app/components/ui';
+import { Eye, Layers2, SquareSplitHorizontal } from 'lucide-react';
+import { Segmented } from '@/app/components/ui';
 import { useStore, type WorkspaceView } from '@/app/store';
-import { rgbaToBlob } from '@/app/lib/imageio';
-import { downloadBytes, timestampSlug } from '@/app/lib/download';
 import { SettingsDialog } from '@/app/features/settings/SettingsDialog';
+import { ExportMenu } from '@/app/features/render/ExportMenu';
+import { ShortcutsDialog } from './ShortcutsDialog';
 
 function Wordmark() {
   return (
@@ -27,20 +26,7 @@ const VIEWS: { value: WorkspaceView; label: React.ReactNode; title: string }[] =
 export function TopBar() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
-  const renderFull = useStore((s) => s.renderFull);
   const maskName = useStore((s) => s.maskName);
-  const [busy, setBusy] = useState(false);
-
-  const exportPng = async () => {
-    setBusy(true);
-    try {
-      const img = await renderFull();
-      const blob = await rgbaToBlob(img, 'image/png');
-      downloadBytes(blob, `stereogram-${timestampSlug()}.png`, 'image/png');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-line bg-panel px-3">
@@ -50,10 +36,8 @@ export function TopBar() {
       </div>
       <Segmented value={view} onValueChange={setView} options={VIEWS} size="sm" aria-label="Workspace view" />
       <div className="flex items-center gap-1">
-        <Button variant="primary" size="sm" onClick={exportPng} disabled={busy}>
-          <Download />
-          {busy ? 'Rendering…' : 'Export PNG'}
-        </Button>
+        <ExportMenu />
+        <ShortcutsDialog />
         <SettingsDialog />
       </div>
     </header>

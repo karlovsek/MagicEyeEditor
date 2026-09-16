@@ -65,28 +65,42 @@ export interface DepthToMaskOptions {
   background?: MaskBitmap | null;
 }
 
+/** Per-pixel 0..1 ramp after clipping, inversion and background removal (shared by 8- and 16-bit output). */
+function depthRamp(d: DepthMap, o: DepthToMaskOptions): Float32Array {
+  const n = normalizeDepth(d);
+  let near = o.near;
+  let far = o.far;
+  if (far > near) [near, far] = [far, near];
+  const span = near - far;
+  const out = new Float32Array(n.data.length);
+  for (let i = 0; i < n.data.length; i++) {
+    let t = span <= 0 ? (n.data[i] >= near ? 1 : 0) : (n.data[i] - far) / span;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    if (o.invert) t = 1 - t;
+    out[i] = t;
+  }
+  const bg = o.background;
+  if (bg && bg.width === d.width && bg.height === d.height) {
+    for (let i = 0; i < out.length; i++) if (bg.data[i] === 0) out[i] = 0;
+  }
+  return out;
+}
+
 /**
  * Turns a depth map into a mask. Values are normalised, then linearly mapped so `near` → 255 and
  * `far` → 0 (clamped). `near` and `far` may be given in either order.
  */
 export function depthToMask(d: DepthMap, o: DepthToMaskOptions): MaskBitmap {
-  const n = normalizeDepth(d);
+  const ramp = depthRamp(d, o);
   const out = createMask(d.width, d.height);
-  let near = o.near;
-  let far = o.far;
-  if (far > near) [near, far] = [far, near];
-  const span = near - far;
-  for (let i = 0; i < n.data.length; i++) {
-    let t = span <= 0 ? (n.data[i] >= near ? 1 : 0) : (n.data[i] - far) / span;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    if (o.invert) t = 1 - t;
-    out.data[i] = Math.round(t * 255);
-  }
-  if (o.background) {
-    const bg = o.background;
-    if (bg.width === d.width && bg.height === d.height) {
-      for (let i = 0; i < out.data.length; i++) if (bg.data[i] === 0) out.data[i] = 0;
-    }
-  }
+  for (let i = 0; i < ramp.length; i++) out.data[i] = Math.round(ramp[i] * 255);
   return out;
+}
+
+/** Same mapping as `depthToMask` but with 16-bit precision, for lossless depth export. */
+export function depthToMask16(d: DepthMap, o: DepthToMaskOptions): { width: number; height: number; data: Uint16Array } {
+  const ramp = depthRamp(d, o);
+  const data = new Uint16Array(ramp.length);
+  for (let i = 0; i < ramp.length; i++) data[i] = Math.round(ramp[i] * 65535);
+  return { width: d.width, height: d.height, data };
 }

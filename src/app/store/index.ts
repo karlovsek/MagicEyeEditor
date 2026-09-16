@@ -5,6 +5,7 @@ import { createRenderSlice } from './renderSlice';
 import { createUiSlice } from './uiSlice';
 import { createSettingsSlice } from './settingsSlice';
 import { createLibrarySlice } from './librarySlice';
+import { createProjectsSlice } from './projectsSlice';
 
 export const useStore = create<AppState>()((...a) => ({
   ...createMaskSlice(...a),
@@ -12,6 +13,7 @@ export const useStore = create<AppState>()((...a) => ({
   ...createUiSlice(...a),
   ...createSettingsSlice(...a),
   ...createLibrarySlice(...a),
+  ...createProjectsSlice(...a),
 }));
 
 export type { AppState } from './types';
