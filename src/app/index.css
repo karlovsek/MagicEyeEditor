@@ -1,41 +1,48 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces';
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-border: var(--border);
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --color-ink: var(--ink);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-text: var(--text);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-fg: var(--accent-fg);
   --color-danger: var(--danger);
+  --color-ok: var(--ok);
 }
 
 :root {
-  --background: oklch(0.985 0.002 250);
-  --foreground: oklch(0.2 0.02 260);
-  --surface: oklch(0.96 0.004 250);
-  --surface-2: oklch(0.93 0.006 250);
-  --border: oklch(0.86 0.008 250);
-  --muted: oklch(0.5 0.02 260);
-  --accent: oklch(0.62 0.19 300);
-  --accent-foreground: oklch(0.99 0 0);
-  --danger: oklch(0.6 0.2 25);
+  --ink: oklch(0.975 0.004 275);
+  --panel: oklch(0.945 0.006 275);
+  --raised: oklch(0.9 0.008 275);
+  --line: oklch(0.84 0.01 275);
+  --text: oklch(0.2 0.02 275);
+  --muted: oklch(0.5 0.02 275);
+  --accent: oklch(0.6 0.2 350);
+  --accent-fg: oklch(0.99 0 0);
+  --danger: oklch(0.58 0.2 25);
+  --ok: oklch(0.6 0.15 160);
 }
 
 .dark {
-  --background: oklch(0.16 0.012 265);
-  --foreground: oklch(0.93 0.01 260);
-  --surface: oklch(0.2 0.012 265);
-  --surface-2: oklch(0.25 0.014 265);
-  --border: oklch(0.32 0.016 265);
-  --muted: oklch(0.65 0.02 260);
-  --accent: oklch(0.72 0.17 300);
-  --accent-foreground: oklch(0.15 0.02 300);
-  --danger: oklch(0.65 0.2 25);
+  --ink: oklch(0.17 0.02 275);
+  --panel: oklch(0.21 0.02 275);
+  --raised: oklch(0.27 0.022 275);
+  --line: oklch(0.34 0.022 275);
+  --text: oklch(0.94 0.01 275);
+  --muted: oklch(0.66 0.02 275);
+  --accent: oklch(0.76 0.18 350);
+  --accent-fg: oklch(0.16 0.03 350);
+  --danger: oklch(0.68 0.19 25);
+  --ok: oklch(0.75 0.14 160);
 }
 
 html,
@@ -46,7 +53,67 @@ body,
 
 body {
   font-family: var(--font-sans);
-  background: var(--background);
-  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  background: var(--ink);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+/* The workspace mat: a faint random-dot field, the app's one visual motif. */
+.noise-mat {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(color-mix(in oklch, var(--text) 9%, transparent) 0.8px, transparent 0.8px),
+    radial-gradient(color-mix(in oklch, var(--text) 6%, transparent) 0.8px, transparent 0.8px);
+  background-size:
+    9px 9px,
+    13px 13px;
+  background-position:
+    0 0,
+    4px 6px;
+}
+
+.checker {
+  background-color: var(--raised);
+  background-image:
+    linear-gradient(45deg, var(--line) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--line) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--line) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--line) 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+input[type='color'] {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }

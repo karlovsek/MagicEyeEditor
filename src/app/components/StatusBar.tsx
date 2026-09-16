@@ -1,0 +1,26 @@
+import { useStore } from '@/app/store';
+import { farSeparation } from '@/core/stereogram';
+
+export function StatusBar() {
+  const params = useStore((s) => s.params);
+  const ms = useStore((s) => s.lastRenderMs);
+  const scale = useStore((s) => s.previewScale);
+  const mask = useStore((s) => s.mask);
+  const s0 = farSeparation(params);
+  return (
+    <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-line bg-panel px-3 text-[11px] text-muted">
+      <span>
+        Output {params.width}×{params.height}
+      </span>
+      <span>
+        Mask {mask.width}×{mask.height}
+      </span>
+      <span>Background period {s0} px</span>
+      {ms !== null && (
+        <span className="ml-auto">
+          Preview {scale < 1 ? `at ${Math.round(scale * 100)}%` : 'full size'}, {ms} ms
+        </span>
+      )}
+    </footer>
+  );
+}
