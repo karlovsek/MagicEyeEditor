@@ -7,6 +7,11 @@ export interface ModelSpec {
   repo: string;
   files: string[];
   dtypes: string[];
+  /** One-line description for model pickers. */
+  summary?: string;
+  /** Size of what the browser loads for each dtype. */
+  dtypeMb?: Record<string, number>;
+  /** Size of all files together, as fetched by scripts/fetch-models.mjs. */
   sizeMb: number;
   optional: boolean;
 }
@@ -19,6 +24,19 @@ export function modelByRepo(repo: string): ModelSpec | undefined {
 
 export function depthModels(): ModelSpec[] {
   return MODELS.filter((m) => m.kind === 'depth');
+}
+
+/** The preferred dtype when it is on offer, otherwise the first one that is. */
+export function pickDtype<T extends string>(dtypes: string[], preferred: T): T {
+  return dtypes.includes(preferred) ? preferred : ((dtypes[0] as T | undefined) ?? preferred);
+}
+
+/** Depth model picker entries, with the download size for the preferred dtype. */
+export function depthModelOptions(preferredDtype: string): { value: string; label: string; description: string }[] {
+  return depthModels().map((m) => {
+    const mb = m.dtypeMb?.[pickDtype(m.dtypes, preferredDtype)] ?? m.sizeMb;
+    return { value: m.repo, label: m.label, description: m.summary ? `${m.summary}, ~${mb} MB` : `~${mb} MB` };
+  });
 }
 
 /** Shape of `public/models/manifest.json` written by scripts/fetch-models.mjs. */

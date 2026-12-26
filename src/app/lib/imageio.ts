@@ -20,6 +20,11 @@ export async function fileToRgba(file: Blob, maxSide?: number): Promise<RgbaBitm
   return { width: w, height: h, data: data.data };
 }
 
+/** Decodes in-memory image file bytes into an RGBA bitmap. */
+export function bytesToRgba(bytes: Uint8Array, mime: string): Promise<RgbaBitmap> {
+  return fileToRgba(new Blob([bytes as BlobPart], { type: mime }));
+}
+
 export function rgbaToImageData(img: RgbaBitmap): ImageData {
   const view = new Uint8ClampedArray(img.data.buffer as ArrayBuffer, img.data.byteOffset, img.data.length);
   return new ImageData(view, img.width, img.height);
@@ -49,10 +54,6 @@ export async function makeThumb(img: RgbaBitmap, size: number): Promise<Uint8Arr
   const small = resizeRgba(img, w, h);
   const blob = await rgbaToBlob(small, 'image/png');
   return new Uint8Array(await blob.arrayBuffer());
-}
-
-export function bytesToObjectUrl(bytes: Uint8Array, mime: string): string {
-  return URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
 }
 
 /** Base64 data URL; fine for small images such as thumbnails. */

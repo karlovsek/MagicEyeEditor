@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Field, Segmented, Slider, SwitchRow } from '@/app/components/ui';
-import { depthHistogram, normalizeDepth } from '@/core/depth';
+import { depthHistogram, normalizeDepth, type BackgroundMode } from '@/core/depth';
 import type { MaskBitmap } from '@/core/mask/types';
+import { histogramPath } from '@/app/lib/histogramPath';
 import { drawMaskToCanvas } from '@/app/lib/imageio';
-import { useDepthStore, type BackgroundMode } from './depthStore';
+import { useDepthStore } from './depthStore';
 
 interface Props {
   result: MaskBitmap | null;
@@ -22,12 +23,7 @@ export function DepthClip({ result }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const histPath = useMemo(() => {
-    if (!depth) return '';
-    const h = depthHistogram(normalizeDepth(depth), 128);
-    const max = Math.log1p(Math.max(1, ...Array.from(h)));
-    const pts: string[] = [];
-    for (let i = 0; i < h.length; i++) pts.push(`${(i / (h.length - 1)) * 100},${100 - (Math.log1p(h[i]) / max) * 100}`);
-    return `M0,100 L${pts.join(' L')} L100,100 Z`;
+    return depth ? histogramPath(depthHistogram(normalizeDepth(depth), 128)) : '';
   }, [depth]);
 
   useEffect(() => {

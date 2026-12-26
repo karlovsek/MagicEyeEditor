@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { drawGradient, fillEllipse, fillPolygon, fillRect, floodFill, type Point, type Rect } from '@/core/mask/draw';
-import type { MaskBitmap } from '@/core/mask/types';
 import { drawMaskToCanvas } from '@/app/lib/imageio';
 import { useStore } from '@/app/store';
 import { cn } from '@/app/lib/cn';
+import { isEditableTarget } from '@/app/lib/dom';
 import { StrokeRenderer, type StrokePoint } from './brush';
-import { drawHistory, TOOL_SHORTCUTS, useDrawStore } from './tools';
+import { commitDrawing, drawHistory, publishDrawing, redoDrawing, TOOL_SHORTCUTS, undoDrawing, useDrawStore } from './tools';
 
 interface ViewState {
   zoom: number;
@@ -13,15 +13,9 @@ interface ViewState {
   panY: number;
 }
 
-function isEditableTarget(t: EventTarget | null): boolean {
-  return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-}
-
 /** Interactive editor for the current mask. Zoom with the wheel, pan with space/middle drag. */
 export function DrawCanvas() {
   const mask = useStore((s) => s.mask);
-  const maskSource = useStore((s) => s.maskSource);
-  const setMask = useStore((s) => s.setMask);
   const draw = useDrawStore();
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -37,8 +31,8 @@ export function DrawCanvas() {
   const cursor = useRef<Point | null>(null);
   const publishPending = useRef(false);
 
-  // Mask → visible canvas.
-  useEffect(() => {
+  // Mask → visible canvas, before paint so strokes do not lag a frame.
+  useLayoutEffect(() => {
     if (canvasRef.current) drawMaskToCanvas(canvasRef.current, mask);
   }, [mask]);
 
@@ -72,49 +66,24 @@ export function DrawCanvas() {
     return () => c.removeEventListener('wheel', onWheel);
   }, []);
 
-  /** Push the in-place edited pixels to the store (new object, same buffer) so previews update. */
-  const publish = useCallback(
-    (final: boolean) => {
-      const m: MaskBitmap = { width: mask.width, height: mask.height, data: mask.data };
-      setMask(m, maskSource === 'draw' ? { id: null } : { name: 'Drawing', source: 'draw', params: null, id: null });
-      if (final) publishPending.current = false;
-    },
-    [mask, maskSource, setMask],
-  );
-
+  /** Publishes a stroke in progress at most once per frame. */
   const publishThrottled = useCallback(() => {
     if (publishPending.current) return;
     publishPending.current = true;
     requestAnimationFrame(() => {
       if (!publishPending.current) return;
       publishPending.current = false;
-      if (canvasRef.current) drawMaskToCanvas(canvasRef.current, mask);
-      publish(false);
+      publishDrawing(mask);
     });
-  }, [mask, publish]);
+  }, [mask]);
 
   const commit = useCallback(
     (dirty: Rect | null) => {
-      drawHistory.commit(mask, dirty);
-      draw.bumpHistory();
-      publish(true);
+      publishPending.current = false;
+      commitDrawing(mask, dirty);
     },
-    [mask, draw, publish],
+    [mask],
   );
-
-  const undo = useCallback(() => {
-    if (drawHistory.undo(mask)) {
-      draw.bumpHistory();
-      publish(true);
-    }
-  }, [mask, draw, publish]);
-
-  const redo = useCallback(() => {
-    if (drawHistory.redo(mask)) {
-      draw.bumpHistory();
-      publish(true);
-    }
-  }, [mask, draw, publish]);
 
   const closePolygon = useCallback(() => {
     const pts = polygon.current;
@@ -139,13 +108,13 @@ export function DrawCanvas() {
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
         e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
+        if (e.shiftKey) redoDrawing();
+        else undoDrawing();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && k === 'y') {
         e.preventDefault();
-        redo();
+        redoDrawing();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -169,7 +138,7 @@ export function DrawCanvas() {
       window.removeEventListener('keyup', onKeyUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draw, undo, redo, closePolygon, fitView]);
+  }, [draw, closePolygon, fitView]);
 
   const toMask = (e: { clientX: number; clientY: number }): Point => {
     const r = canvasRef.current!.getBoundingClientRect();

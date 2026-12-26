@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Point, Rect } from '@/core/mask/draw';
+import type { MaskBitmap } from '@/core/mask/types';
 import { drawRgbaToCanvas } from '@/app/lib/imageio';
 import { cn } from '@/app/lib/cn';
 import { useDepthStore } from './depthStore';
@@ -11,6 +12,16 @@ const HINTS = {
   segment: 'Click the subject to include it, right-click (or Alt-click) to exclude, Esc clears',
 } as const;
 
+/** Translucent pink overlay covering the non-zero pixels of a mask. */
+function tintMask(m: MaskBitmap): OffscreenCanvas {
+  const canvas = new OffscreenCanvas(m.width, m.height);
+  const ctx = canvas.getContext('2d')!;
+  const tint = ctx.createImageData(m.width, m.height);
+  for (let i = 0; i < m.data.length; i++) if (m.data[i]) tint.data.set([235, 90, 170, 110], i * 4);
+  ctx.putImageData(tint, 0, 0);
+  return canvas;
+}
+
 /** Shows the source photo; drag a crop, click out a lasso or place segmentation points. */
 export function RoiEditor() {
   const image = useDepthStore((s) => s.image);
@@ -20,6 +31,8 @@ export function RoiEditor() {
   const samMask = useDepthStore((s) => s.samMask);
   const tool = useDepthStore((s) => s.roiTool);
   const set = useDepthStore((s) => s.set);
+  const clearLasso = useDepthStore((s) => s.clearLasso);
+  const clearSubject = useDepthStore((s) => s.clearSubject);
   const imgRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x0: number; y0: number } | null>(null);
@@ -38,7 +51,9 @@ export function RoiEditor() {
     };
   };
 
-  const drawOverlay = useCallback(() => {
+  const samTint = useMemo(() => samMask && tintMask(samMask), [samMask]);
+
+  useEffect(() => {
     const o = overlayRef.current;
     if (!o || !image) return;
     if (o.width !== image.width) o.width = image.width;
@@ -48,21 +63,7 @@ export function RoiEditor() {
     const lw = Math.max(1, image.width / 400);
 
     // Segmentation result, tinted, positioned at the crop origin.
-    if (samMask) {
-      const ox = crop?.x ?? 0;
-      const oy = crop?.y ?? 0;
-      const tint = ctx.createImageData(samMask.width, samMask.height);
-      for (let i = 0; i < samMask.data.length; i++) {
-        if (samMask.data[i]) {
-          const p = i * 4;
-          tint.data[p] = 235;
-          tint.data[p + 1] = 90;
-          tint.data[p + 2] = 170;
-          tint.data[p + 3] = 110;
-        }
-      }
-      ctx.putImageData(tint, ox, oy);
-    }
+    if (samTint) ctx.drawImage(samTint, crop?.x ?? 0, crop?.y ?? 0);
 
     const rect = draft ?? crop;
     if (rect) {
@@ -104,21 +105,17 @@ export function RoiEditor() {
       ctx.strokeStyle = '#fff';
       ctx.stroke();
     }
-  }, [image, crop, draft, lasso, tool, hover, samPoints, samMask]);
-
-  useEffect(() => {
-    drawOverlay();
-  }, [drawOverlay]);
+  }, [image, crop, draft, lasso, tool, hover, samPoints, samTint]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (tool === 'lasso') set({ lasso: [] });
-      if (tool === 'segment') set({ samPoints: [], samMask: null });
+      if (tool === 'lasso') clearLasso();
+      if (tool === 'segment') clearSubject();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool, set]);
+  }, [tool, clearLasso, clearSubject]);
 
   if (!image) return null;
 
@@ -138,7 +135,7 @@ export function RoiEditor() {
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const p = toImage(e);
-    setHover(p);
+    if (tool === 'lasso') setHover(p); // only the lasso preview follows the pointer
     if (drag.current) {
       const { x0, y0 } = drag.current;
       setDraft({ x: Math.min(x0, p.x), y: Math.min(y0, p.y), w: Math.abs(p.x - x0), h: Math.abs(p.y - y0) });

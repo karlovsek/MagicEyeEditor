@@ -13,7 +13,13 @@ import { separation } from './separation';
  */
 export function linkScanline(depthRow: Float32Array, same: Int32Array, y: number, E: number, mu: number): void {
   const maxX = depthRow.length;
-  for (let x = 0; x < maxX; x++) same[x] = x;
+  let rowMax = 0;
+  for (let x = 0; x < maxX; x++) {
+    same[x] = x;
+    if (depthRow[x] > rowMax) rowMax = depthRow[x];
+  }
+  // Nothing in this row is nearer than `rowMax`, so sight lines past it can no longer be blocked.
+  const ztEnd = Math.min(1, rowMax);
 
   for (let x = 0; x < maxX; x++) {
     const z = depthRow[x];
@@ -31,7 +37,7 @@ export function linkScanline(depthRow: Float32Array, same: Int32Array, y: number
       zt = z + (2 * (2 - mu * z) * t) / (mu * E);
       visible = depthRow[left] < zt && depthRow[right] < zt;
       t++;
-    } while (visible && zt < 1);
+    } while (visible && zt < ztEnd);
     if (!visible) continue;
 
     // Union the two constraints, keeping the chain sorted left → right.

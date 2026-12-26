@@ -1,5 +1,8 @@
 import { create } from 'zustand';
+import type { Rect } from '@/core/mask/draw';
 import { MaskHistory } from '@/core/mask/history';
+import type { MaskBitmap } from '@/core/mask/types';
+import { useStore } from '@/app/store';
 
 export type DrawTool = 'brush' | 'eraser' | 'blur' | 'fill' | 'picker' | 'rect' | 'ellipse' | 'polygon' | 'gradient' | 'pan';
 
@@ -43,6 +46,29 @@ export const useDrawStore = create<DrawStore>()((set) => ({
 
 /** One undo history for the whole drawing session. */
 export const drawHistory = new MaskHistory(60);
+
+/** Push in-place edited pixels to the store (new object, same buffer) so previews update. */
+export function publishDrawing(mask: MaskBitmap): void {
+  const { maskSource, setMask } = useStore.getState();
+  setMask({ ...mask }, maskSource === 'draw' ? { id: null } : { name: 'Drawing', source: 'draw', params: null, id: null });
+}
+
+/** Ends an edit started with `drawHistory.begin(mask)`. */
+export function commitDrawing(mask: MaskBitmap, dirty: Rect | null): void {
+  drawHistory.commit(mask, dirty);
+  useDrawStore.getState().bumpHistory();
+  publishDrawing(mask);
+}
+
+function stepHistory(step: 'undo' | 'redo'): void {
+  const { mask } = useStore.getState();
+  if (!drawHistory[step](mask)) return;
+  useDrawStore.getState().bumpHistory();
+  publishDrawing(mask);
+}
+
+export const undoDrawing = () => stepHistory('undo');
+export const redoDrawing = () => stepHistory('redo');
 
 export const TOOL_SHORTCUTS: Record<string, DrawTool> = {
   b: 'brush',

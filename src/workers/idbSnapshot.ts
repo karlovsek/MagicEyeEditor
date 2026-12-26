@@ -30,12 +30,12 @@ export async function idbLoad(): Promise<Uint8Array | null> {
   }
 }
 
-export async function idbSave(bytes: Uint8Array): Promise<void> {
+async function write(fn: (store: IDBObjectStore) => void): Promise<void> {
   const db = await open();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).put(bytes.slice().buffer, KEY);
+      fn(tx.objectStore(STORE));
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
@@ -44,16 +44,10 @@ export async function idbSave(bytes: Uint8Array): Promise<void> {
   }
 }
 
-export async function idbClear(): Promise<void> {
-  const db = await open();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      tx.objectStore(STORE).delete(KEY);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
+export function idbSave(bytes: Uint8Array): Promise<void> {
+  return write((store) => store.put(bytes.slice().buffer, KEY));
+}
+
+export function idbClear(): Promise<void> {
+  return write((store) => store.delete(KEY));
 }

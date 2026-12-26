@@ -2,10 +2,10 @@ import { create } from 'zustand';
 import { proxy } from 'comlink';
 import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import type { Point, Rect } from '@/core/mask/draw';
-import type { DepthMap, Device, ModelsManifest, Progress, SegPoint } from '@/core/depth';
+import { depthBackground, MODELS, type BackgroundMode, type DepthMap, type DepthToMaskOptions, type Device, type ModelsManifest, type Progress, type SegPoint } from '@/core/depth';
+import { errorMessage } from '@/app/lib/errors';
 import { depthWorker, isMockMl, modelsBaseUrl } from '@/app/lib/workers';
 
-export type BackgroundMode = 'none' | 'lasso' | 'threshold' | 'segment';
 export type RoiTool = 'crop' | 'lasso' | 'segment' | 'none';
 
 export interface DepthState {
@@ -28,7 +28,7 @@ export interface DepthState {
   statusMessage: string | null;
   device: Device | null;
   error: string | null;
-  manifest: ModelsManifest | null | 'missing' | 'unknown';
+  manifest: ModelsManifest | 'missing' | 'unknown';
   loadedModel: string | null;
   /** Segmentation prompts in full-image coordinates. */
   samPoints: SegPoint[];
@@ -37,11 +37,33 @@ export interface DepthState {
   samStatus: 'idle' | 'loading-model' | 'segmenting' | 'ready' | 'error';
   samError: string | null;
   samProgress: { file: string; loaded: number; total: number } | null;
-  set(patch: Partial<Omit<DepthState, 'set' | 'checkModels' | 'estimate' | 'segment'>>): void;
+  set(patch: Partial<Omit<DepthState, 'set' | 'clearLasso' | 'clearSubject' | 'checkModels' | 'estimate' | 'segment'>>): void;
+  /** Both also leave the background mode that depended on what was cleared. */
+  clearLasso(): void;
+  clearSubject(): void;
   checkModels(): Promise<void>;
   estimate(repo: string, dtype: string, region: RgbaBitmap, regionKey: string): Promise<void>;
   segment(repo: string, dtype: string, region: RgbaBitmap, regionKey: string, points: SegPoint[]): Promise<void>;
 }
+
+/** Identifies the image region being worked on; cache key and staleness check for model results. */
+export function regionKeyOf(s: Pick<DepthState, 'imageKey' | 'crop'>): string {
+  return s.imageKey + JSON.stringify(s.crop);
+}
+
+type MaskSettings = Pick<DepthState, 'near' | 'far' | 'invert' | 'bgMode' | 'bgThreshold' | 'lasso' | 'crop' | 'samMask'>;
+
+/** How the current settings turn `depth` into a mask; shared by the live mask and the 16-bit export. */
+export function depthMaskOptions(depth: DepthMap, s: MaskSettings): DepthToMaskOptions {
+  return { near: s.near, far: s.far, invert: s.invert, background: depthBackground(depth, s) };
+}
+
+/** Pretends every registered model file was downloaded. */
+const MOCK_MANIFEST: ModelsManifest = {
+  fetchedAt: 'mock',
+  ort: true,
+  models: MODELS.map(({ id, repo, files }) => ({ id, repo, files: files.map((path) => ({ path, size: 0 })) })),
+};
 
 export const useDepthStore = create<DepthState>()((set, get) => ({
   image: null,
@@ -69,10 +91,12 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
   samError: null,
   samProgress: null,
   set: (patch) => set(patch),
+  clearLasso: () => set((s) => ({ lasso: [], bgMode: s.bgMode === 'lasso' ? 'none' : s.bgMode })),
+  clearSubject: () => set((s) => ({ samPoints: [], samMask: null, bgMode: s.bgMode === 'segment' ? 'none' : s.bgMode })),
 
   async checkModels() {
     if (isMockMl()) {
-      set({ manifest: { fetchedAt: 'mock', ort: true, models: [] } });
+      set({ manifest: MOCK_MANIFEST });
       return;
     }
     try {
@@ -94,7 +118,6 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
       const { device } = await worker.loadDepth(
         repo,
         dtype,
-        'auto',
         proxy((p: Progress) => {
           if (p.kind === 'file') set({ progress: { file: p.file, loaded: p.loaded, total: p.total } });
           else set({ statusMessage: p.message ?? null });
@@ -102,10 +125,10 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
       );
       set({ device, loadedModel: `${repo} (${dtype}, ${device})`, status: 'estimating', progress: null });
       const depth = await worker.estimateDepth(region, regionKey);
-      if (get().imageKey + JSON.stringify(get().crop) !== regionKey) return; // image changed meanwhile
+      if (regionKeyOf(get()) !== regionKey) return; // image changed meanwhile
       set({ depth, status: 'ready' });
     } catch (e) {
-      set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+      set({ status: 'error', error: errorMessage(e) });
     }
   },
 
@@ -121,7 +144,6 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
       await worker.loadSam(
         repo,
         dtype,
-        'auto',
         proxy((p: Progress) => {
           if (p.kind === 'file') set({ samProgress: { file: p.file, loaded: p.loaded, total: p.total } });
         }),
@@ -135,7 +157,7 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
       if (get().samPoints !== points) return; // superseded
       set({ samMask: mask, samStatus: 'ready' });
     } catch (e) {
-      set({ samStatus: 'error', samError: e instanceof Error ? e.message : String(e) });
+      set({ samStatus: 'error', samError: errorMessage(e) });
     }
   },
 }));

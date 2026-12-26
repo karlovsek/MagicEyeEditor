@@ -5,13 +5,14 @@
 //   node scripts/fetch-assets.mjs [--masks N] [--concurrency N]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { fetchWithRetry, mapLimit } from './lib/http.mjs';
 import { jpegSize } from './lib/jpeg.mjs';
 import { pngSize } from './lib/png.mjs';
 import { loadManifest, saveManifest, sha256Hex, upsert } from './lib/manifest.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASSETS = join(ROOT, 'public', 'assets');
 const MANIFEST = join(ASSETS, 'manifest.json');
 const BASE = 'https://s3.amazonaws.com/easystereogrambuilder-prod/data';
@@ -81,7 +82,7 @@ async function processItem(item, kind, type, entries) {
     attribution: `easystereogrambuilder.com gallery${item.U ? `, uploaded by ${item.U}` : ''}`,
     rating: typeof item.R === 'number' ? item.R : undefined,
     sourceUrl: url,
-    tags: [kind === 'mask' ? 'community' : 'community'],
+    tags: ['community'],
   });
   return existing ? 'kept' : 'downloaded';
 }

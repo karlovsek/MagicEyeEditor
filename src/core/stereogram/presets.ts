@@ -1,4 +1,4 @@
-import type { StereogramParams } from './types';
+import { DEFAULT_PARAMS, type StereogramParams } from './types';
 
 export interface BuiltinPreset {
   name: string;
@@ -6,13 +6,14 @@ export interface BuiltinPreset {
   params: Partial<StereogramParams>;
 }
 
-const SCREEN = { dpi: 96, eyeSepInches: 2.5, mu: 1 / 3, depthMin: 0 } as const;
+const { dpi, eyeSepInches, mu, depthMin, depthMax } = DEFAULT_PARAMS;
+const SCREEN = { dpi, eyeSepInches, mu, depthMin, depthMax };
 
 export const PRESETS: BuiltinPreset[] = [
   {
     name: 'Easy to see',
     description: 'Screen defaults: 3 cm repeat, gentle 12.5 % disparity.',
-    params: { ...SCREEN, depthMax: 0.65 },
+    params: SCREEN,
   },
   {
     name: 'Deeper',
@@ -27,11 +28,11 @@ export const PRESETS: BuiltinPreset[] = [
   {
     name: 'Print 150 dpi',
     description: 'Same 3 cm repeat on a 150 dpi print.',
-    params: { ...SCREEN, dpi: 150, depthMax: 0.65 },
+    params: { ...SCREEN, dpi: 150 },
   },
   {
     name: 'Print 300 dpi',
     description: 'Same 3 cm repeat on a 300 dpi print.',
-    params: { ...SCREEN, dpi: 300, depthMax: 0.65 },
+    params: { ...SCREEN, dpi: 300 },
   },
 ];

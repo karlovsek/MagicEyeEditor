@@ -2,10 +2,11 @@
 // Generates licence-free procedural sample masks and patterns into public/assets and updates the manifest.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { encodePng } from './lib/png.mjs';
 import { loadManifest, saveManifest, sha256Hex, upsert } from './lib/manifest.mjs';
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASSETS = join(ROOT, 'public', 'assets');
 const MANIFEST = join(ASSETS, 'manifest.json');
 

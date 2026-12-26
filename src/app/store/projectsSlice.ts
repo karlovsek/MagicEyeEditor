@@ -1,6 +1,5 @@
 import type { ProjectRow } from '@/core/db';
-import { DEFAULT_PARAMS, type StereogramParams } from '@/core/stereogram';
-import { encodeMaskPng } from '@/core/png';
+import { withDefaultParams, type StereogramParams } from '@/core/stereogram';
 import { dbWorker } from '@/app/lib/workers';
 import { downloadBytes, timestampSlug } from '@/app/lib/download';
 import type { ImportSummary } from '@/workers/sqlite.worker';
@@ -30,8 +29,8 @@ export const createProjectsSlice: SliceCreator<ProjectsSlice> = (set, get) => ({
     const s = get();
     let maskId = s.maskId;
     if (!maskId) {
-      maskId = await s.saveMaskToLibrary(s.effectiveMask, s.maskName, s.maskSource, s.maskSourceParams, encodeMaskPng(s.effectiveMask));
-      if (maskId) set({ maskId });
+      maskId = await s.saveMaskToLibrary(s.effectiveMask, s.maskName, s.maskSource, s.maskSourceParams);
+      set({ maskId });
     }
     const row = await dbWorker().projectsSave({
       id,
@@ -52,8 +51,7 @@ export const createProjectsSlice: SliceCreator<ProjectsSlice> = (set, get) => ({
     if (row.pattern_id) await s.applyPattern(row.pattern_id);
     else s.setPattern(null, null, null);
     try {
-      const params = JSON.parse(row.params) as Partial<StereogramParams>;
-      s.setParams({ ...DEFAULT_PARAMS, ...params, randomDot: { ...DEFAULT_PARAMS.randomDot, ...params.randomDot } });
+      s.setParams(withDefaultParams(JSON.parse(row.params) as Partial<StereogramParams>));
     } catch {
       // keep current params if the stored JSON is unreadable
     }
@@ -78,9 +76,8 @@ export const createProjectsSlice: SliceCreator<ProjectsSlice> = (set, get) => ({
 
   async restoreFromMetadata(meta) {
     const s = get();
-    s.setParams({ ...DEFAULT_PARAMS, ...meta.params, randomDot: { ...DEFAULT_PARAMS.randomDot, ...meta.params.randomDot } });
-    const db = dbWorker();
-    if (meta.maskId && (await db.assetsGet('masks', meta.maskId))) await s.applyLibraryMask(meta.maskId);
-    if (meta.patternId && (await db.assetsGet('patterns', meta.patternId))) await s.applyPattern(meta.patternId);
+    s.setParams(withDefaultParams(meta.params));
+    if (meta.maskId) await s.applyLibraryMask(meta.maskId);
+    if (meta.patternId) await s.applyPattern(meta.patternId);
   },
 });

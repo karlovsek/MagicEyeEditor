@@ -1,11 +1,12 @@
 import type { AssetKind, AssetSummary } from '@/core/db';
 import { maskFromRgba } from '@/core/mask/convert';
+import { encodeMaskPng } from '@/core/png';
 import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import { dbWorker } from '@/app/lib/workers';
-import { fileToRgba, makeThumb, rgbaToBlob } from '@/app/lib/imageio';
+import { bytesToRgba, makeThumb, rgbaToBlob } from '@/app/lib/imageio';
 import { sha256Hex } from '@/app/lib/hash';
 import { DEFAULT_PATTERN_ID, findManifestEntry, importBundledAssets, THUMB_SIZE } from '@/app/lib/bundled';
-import { downloadBytes } from '@/app/lib/download';
+import { downloadBytes, fileStem } from '@/app/lib/download';
 import type { SliceCreator } from './types';
 
 export type LibraryFilter = 'all' | 'favourites' | 'mine';
@@ -28,8 +29,11 @@ export interface LibrarySlice {
   refreshLibrary(): Promise<void>;
   applyPattern(id: string): Promise<void>;
   applyLibraryMask(id: string): Promise<void>;
-  addAssetFile(kind: AssetKind, file: File, meta?: { name?: string; source?: string; sourceParams?: Record<string, unknown> | null }): Promise<string | null>;
-  saveMaskToLibrary(mask: MaskBitmap, name: string, source: string, sourceParams: Record<string, unknown> | null, pngBytes: Uint8Array): Promise<string | null>;
+  /** Adds a library mask on top of the current one as a new layer. */
+  addLibraryMaskAsLayer(id: string): Promise<void>;
+  /** Both return the library id; content that is already in the library is not stored twice. */
+  addAssetFile(kind: AssetKind, file: File): Promise<string>;
+  saveMaskToLibrary(mask: MaskBitmap, name: string, source: string, sourceParams: Record<string, unknown> | null): Promise<string>;
   toggleFavourite(kind: AssetKind, id: string): Promise<void>;
   renameAsset(kind: AssetKind, id: string, name: string): Promise<void>;
   removeAsset(kind: AssetKind, id: string): Promise<void>;
@@ -47,11 +51,41 @@ function queryFor(text: string, filter: LibraryFilter) {
 async function rgbaFromAsset(kind: AssetKind, id: string): Promise<{ rgba: RgbaBitmap; name: string } | null> {
   const row = await dbWorker().assetsGet(kind, id);
   if (!row) return null;
-  const rgba = await fileToRgba(new Blob([row.bytes as BlobPart], { type: row.mime }));
-  return { rgba, name: row.name };
+  return { rgba: await bytesToRgba(row.bytes, row.mime), name: row.name };
+}
+
+/** Stores image file bytes as a user asset, or returns the existing asset with the same content. */
+async function insertUserAsset(
+  kind: AssetKind,
+  bytes: Uint8Array,
+  mime: string,
+  meta: { name: string; source: string; sourceParams: Record<string, unknown> | null },
+): Promise<string> {
+  const db = dbWorker();
+  const hash = await sha256Hex(bytes);
+  const existing = await db.assetsFindByHash(kind, hash);
+  if (existing) return existing;
+  const rgba = await bytesToRgba(bytes, mime);
+  const row = await db.assetsInsert(kind, {
+    name: meta.name,
+    width: rgba.width,
+    height: rgba.height,
+    mime,
+    bytes,
+    thumb: await makeThumb(rgba, THUMB_SIZE),
+    source: meta.source,
+    source_params: meta.sourceParams ? JSON.stringify(meta.sourceParams) : null,
+    tags: '',
+    favourite: 0,
+    origin: 'user',
+    attribution: null,
+    hash,
+  });
+  return row.id;
 }
 
 let defaultPatternInFlight = false;
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
   patterns: [],
@@ -63,7 +97,9 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
 
   setLibraryQuery(q) {
     set({ libraryQuery: q });
-    void get().refreshLibrary();
+    // Every refresh reloads all matching thumbnails, so wait for a pause in typing.
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => void get().refreshLibrary(), 150);
   },
   setLibraryFilter(f) {
     set({ libraryFilter: f });
@@ -72,8 +108,9 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
 
   async importBundled() {
     await get().refreshLibrary();
+    let changed = true;
     try {
-      await importBundledAssets(dbWorker(), (done, total) => {
+      const added = await importBundledAssets(dbWorker(), (done, total) => {
         set({ bundledProgress: { done, total } });
         if (done % 25 === 0) {
           void get().refreshLibrary();
@@ -81,11 +118,12 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
           void get().ensureDefaultPattern(false);
         }
       });
+      changed = added > 0;
     } catch (e) {
       console.warn('[library] bundled import failed', e);
     } finally {
       set({ bundledProgress: null });
-      await get().refreshLibrary();
+      if (changed) await get().refreshLibrary();
     }
     await get().ensureDefaultPattern();
   },
@@ -130,60 +168,22 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
     get().setMask(maskFromRgba(loaded.rgba), { name: loaded.name, source: 'library', params: null, id });
   },
 
-  async addAssetFile(kind, file, meta) {
-    const db = dbWorker();
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const hash = await sha256Hex(bytes);
-    const existing = await db.assetsFindByHash(kind, hash);
-    if (existing) {
-      await get().refreshLibrary();
-      return existing;
-    }
-    const rgba = await fileToRgba(file);
-    const thumb = await makeThumb(rgba, THUMB_SIZE);
-    const row = await db.assetsInsert(kind, {
-      name: meta?.name ?? file.name.replace(/\.[^.]+$/, ''),
-      width: rgba.width,
-      height: rgba.height,
-      mime: file.type || 'image/png',
-      bytes,
-      thumb,
-      source: meta?.source ?? 'import',
-      source_params: meta?.sourceParams ? JSON.stringify(meta.sourceParams) : null,
-      tags: '',
-      favourite: 0,
-      origin: 'user',
-      attribution: null,
-      hash,
-    });
-    await get().refreshLibrary();
-    return row.id;
+  async addLibraryMaskAsLayer(id) {
+    const loaded = await rgbaFromAsset('masks', id);
+    if (loaded) get().addLayer(maskFromRgba(loaded.rgba), loaded.name);
   },
 
-  async saveMaskToLibrary(mask, name, source, sourceParams, pngBytes) {
-    const db = dbWorker();
-    const hash = await sha256Hex(pngBytes);
-    const existing = await db.assetsFindByHash('masks', hash);
-    if (existing) return existing;
-    const rgba = await fileToRgba(new Blob([pngBytes as BlobPart], { type: 'image/png' }));
-    const thumb = await makeThumb(rgba, THUMB_SIZE);
-    const row = await db.assetsInsert('masks', {
-      name,
-      width: mask.width,
-      height: mask.height,
-      mime: 'image/png',
-      bytes: pngBytes,
-      thumb,
-      source,
-      source_params: sourceParams ? JSON.stringify(sourceParams) : null,
-      tags: '',
-      favourite: 0,
-      origin: 'user',
-      attribution: null,
-      hash,
-    });
+  async addAssetFile(kind, file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const id = await insertUserAsset(kind, bytes, file.type || 'image/png', { name: fileStem(file.name), source: 'import', sourceParams: null });
     await get().refreshLibrary();
-    return row.id;
+    return id;
+  },
+
+  async saveMaskToLibrary(mask, name, source, sourceParams) {
+    const id = await insertUserAsset('masks', encodeMaskPng(mask), 'image/png', { name, source, sourceParams });
+    await get().refreshLibrary();
+    return id;
   },
 
   async toggleFavourite(kind, id) {
@@ -216,7 +216,7 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
       downloadBytes(row.bytes, `${safe}.png`, 'image/png');
     } else {
       // Normalise everything else to PNG so masks stay lossless from here on.
-      const rgba = await fileToRgba(new Blob([row.bytes as BlobPart], { type: row.mime }));
+      const rgba = await bytesToRgba(row.bytes, row.mime);
       downloadBytes(await rgbaToBlob(rgba, 'image/png'), `${safe}.png`, 'image/png');
     }
   },

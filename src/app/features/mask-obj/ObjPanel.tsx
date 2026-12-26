@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Box, FolderOpen, RotateCcw, RotateCw } from 'lucide-react';
-import { Button, Field, Section, Segmented, Slider, SwitchRow } from '@/app/components/ui';
+import { Button, Field, FileDrop, Section, Segmented, Slider, SwitchRow } from '@/app/components/ui';
 import { depthBufferToMask, normalizeMesh, parseObj } from '@/core/obj';
 import { useStore } from '@/app/store';
+import { errorMessage } from '@/app/lib/errors';
+import { useEnsureMaskVisible } from '@/app/lib/useEnsureMaskVisible';
 import { stereogramWorker } from '@/app/lib/workers';
 import { bakeMatrix, defaultCamera } from './bakeFromCamera';
 import { useObjStore, type CameraKind, type ZBuffer } from './objStore';
@@ -12,40 +14,25 @@ export function ObjPanel() {
   const setMask = useStore((s) => s.setMask);
   const width = useStore((s) => s.params.width);
   const height = useStore((s) => s.params.height);
-  const view = useStore((s) => s.view);
-  const setView = useStore((s) => s.setView);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const bakeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (view === 'stereogram') setView('split');
-  }, [view, setView]);
+  useEnsureMaskVisible();
 
   const openFile = async (file: File) => {
     try {
       const text = await file.text();
       const mesh = normalizeMesh(parseObj(text));
-      o.set({ mesh, fileName: file.name.replace(/\.obj$/i, ''), error: null, zbuf: null, lastRange: null });
+      o.set({ mesh, fileName: file.name.replace(/\.obj$/i, ''), error: null, zbuf: null });
     } catch (e) {
-      o.set({ error: e instanceof Error ? e.message : String(e) });
+      o.set({ error: errorMessage(e) });
     }
   };
 
-  /** Maps the cached z-buffer to a mask with the current range settings. */
+  /** Maps the z-buffer to a mask with the current range settings. */
   const applyRange = useCallback(
-    (zb: ZBuffer, invert: boolean, autoRange: boolean, nearT: number, farT: number, name: string | null) => {
-      const auto = depthBufferToMask(zb.data, zb.width, zb.height, { perspective: zb.perspective ?? undefined });
-      let result = auto;
-      if (!autoRange) {
-        const span = auto.autoFar - auto.autoNear;
-        const near = auto.autoNear + span * Math.min(nearT, farT - 0.01);
-        const far = auto.autoNear + span * Math.max(farT, nearT + 0.01);
-        result = depthBufferToMask(zb.data, zb.width, zb.height, { perspective: zb.perspective ?? undefined, near, far, invert });
-      } else if (invert) {
-        result = depthBufferToMask(zb.data, zb.width, zb.height, { perspective: zb.perspective ?? undefined, invert });
-      }
-      useObjStore.getState().set({ lastRange: { near: auto.autoNear, far: auto.autoFar } });
-      setMask(result.mask, { name: name ? `3D: ${name}` : '3D model', source: 'obj', params: null, id: null });
+    (zb: ZBuffer) => {
+      const { invert, autoRange, nearT, farT, fileName } = useObjStore.getState();
+      const range = autoRange ? undefined : { nearT, farT };
+      const { mask } = depthBufferToMask(zb.data, zb.width, zb.height, { perspective: zb.perspective, range, invert });
+      setMask(mask, { name: fileName ? `3D: ${fileName}` : '3D model', source: 'obj', params: null, id: null });
     },
     [setMask],
   );
@@ -60,10 +47,9 @@ export function ObjPanel() {
       const data = await stereogramWorker().rasterizeObj(s.mesh, viewProj, width, height);
       const zb = { data, width, height, perspective };
       useObjStore.getState().set({ zbuf: zb });
-      const cur = useObjStore.getState();
-      applyRange(zb, cur.invert, cur.autoRange, cur.nearT, cur.farT, cur.fileName);
+      applyRange(zb);
     } catch (e) {
-      useObjStore.getState().set({ error: e instanceof Error ? e.message : String(e) });
+      useObjStore.getState().set({ error: errorMessage(e) });
     } finally {
       useObjStore.getState().set({ baking: false });
     }
@@ -72,17 +58,14 @@ export function ObjPanel() {
   // Re-bake when the camera settles, the mesh/rotation/kind changes or the output size changes.
   useEffect(() => {
     if (!o.mesh) return;
-    if (bakeTimer.current) clearTimeout(bakeTimer.current);
-    bakeTimer.current = setTimeout(() => void bake(), 250);
-    return () => {
-      if (bakeTimer.current) clearTimeout(bakeTimer.current);
-    };
+    const timer = setTimeout(() => void bake(), 250);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.mesh, o.camera, o.cameraVersion, o.rotation, o.cameraKind, width, height]);
 
   // Range-only changes reuse the cached z-buffer.
   useEffect(() => {
-    if (o.zbuf) applyRange(o.zbuf, o.invert, o.autoRange, o.nearT, o.farT, o.fileName);
+    if (o.zbuf) applyRange(o.zbuf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [o.invert, o.autoRange, o.nearT, o.farT]);
 
@@ -97,16 +80,16 @@ export function ObjPanel() {
   return (
     <div className="flex flex-col gap-5 p-4">
       <Section title="Model">
-        <div
-          className="flex flex-col items-center gap-2 rounded-md border border-dashed border-line p-4 text-center text-xs text-muted"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const f = e.dataTransfer.files[0];
-            if (f) void openFile(f);
-          }}
+        <FileDrop
+          icon={<Box className="size-6" />}
+          buttonLabel={
+            <>
+              <FolderOpen /> {o.mesh ? 'Open another' : 'Open .obj'}
+            </>
+          }
+          accept=".obj,model/obj,text/plain"
+          onFile={(f) => void openFile(f)}
         >
-          <Box className="size-6" />
           {o.mesh ? (
             <span className="text-text">
               {o.fileName}: {(o.mesh.positions.length / 3).toLocaleString()} vertices, {triangles.toLocaleString()} triangles
@@ -114,21 +97,7 @@ export function ObjPanel() {
           ) : (
             <span>Drop a Wavefront .obj here. Materials and textures are ignored, only the shape matters.</span>
           )}
-          <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-            <FolderOpen /> {o.mesh ? 'Open another' : 'Open .obj'}
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".obj,model/obj,text/plain"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void openFile(f);
-              e.target.value = '';
-            }}
-          />
-        </div>
+        </FileDrop>
         {o.error && <p className="text-[11px] text-danger">{o.error}</p>}
       </Section>
 

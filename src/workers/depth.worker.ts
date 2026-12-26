@@ -3,32 +3,23 @@ import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import type { DepthEstimator, DepthMap, Device, Progress, Segmenter, SegPoint } from '@/core/depth/types';
 import { FakeDepthEstimator } from '@/core/depth/fake';
 import { FakeSegmenter } from '@/core/depth/fakeSam';
+import { createTrace } from './trace';
 
 export interface DepthApi {
   configure(o: { baseUrl: string; mock: boolean }): void;
-  /** Diagnostics: current configuration and which models are loaded. */
-  status(): { baseUrl: string; mock: boolean; depth: string; sam: string };
-  hasWebGPU(): Promise<boolean>;
-  /** Loads (or reuses) a depth model. `device: 'auto'` prefers WebGPU and falls back to WASM. */
-  loadDepth(repo: string, dtype: string, device: Device | 'auto', onProgress?: (p: Progress) => void): Promise<{ device: Device }>;
+  /** Loads (or reuses) a depth model. Prefers WebGPU and falls back to WASM. */
+  loadDepth(repo: string, dtype: string, onProgress?: (p: Progress) => void): Promise<{ device: Device }>;
   estimateDepth(img: RgbaBitmap, cacheKey: string): Promise<DepthMap>;
-  disposeDepth(): void;
-  loadSam(repo: string, dtype: string, device: Device | 'auto', onProgress?: (p: Progress) => void): Promise<{ device: Device }>;
+  loadSam(repo: string, dtype: string, onProgress?: (p: Progress) => void): Promise<{ device: Device }>;
   /** Computes and caches the image embedding; cheap to call again with the same key. */
   setSamImage(img: RgbaBitmap, key: string): Promise<void>;
   segment(points: SegPoint[]): Promise<{ mask: MaskBitmap; score: number }>;
-  disposeSam(): void;
 }
 
 let baseUrl = './models/';
 let mock = false;
 
-const log = new BroadcastChannel('magiceye-worker-log');
-function trace(...args: unknown[]): void {
-  log.postMessage(['depth.worker', ...args.map((a) => (a instanceof Error ? `${a.name}: ${a.message}` : a))]);
-}
-self.addEventListener('error', (e) => trace('error', e.message));
-self.addEventListener('unhandledrejection', (e) => trace('unhandledrejection', String(e.reason)));
+const trace = createTrace('depth.worker');
 
 let webgpuProbe: Promise<boolean> | null = null;
 
@@ -49,9 +40,8 @@ function detectWebGPU(): Promise<boolean> {
   return webgpuProbe;
 }
 
-async function resolveDevice(device: Device | 'auto'): Promise<Device> {
-  if (mock) return 'wasm';
-  return device === 'auto' ? ((await detectWebGPU()) ? 'webgpu' : 'wasm') : device;
+async function resolveDevice(): Promise<Device> {
+  return !mock && (await detectWebGPU()) ? 'webgpu' : 'wasm';
 }
 
 /** Generic holder for a lazily (re)created model with WebGPU → WASM fallback. */
@@ -60,11 +50,15 @@ class Slot<T extends { dispose(): void }> {
   key = '';
   device: Device = 'wasm';
 
-  constructor(private readonly create: (repo: string, dtype: string, device: Device, onProgress?: (p: Progress) => void) => Promise<T>) {}
+  constructor(
+    private readonly create: (repo: string, dtype: string, device: Device, onProgress?: (p: Progress) => void) => Promise<T>,
+    /** Called when the loaded instance goes away; drop anything derived from it here. */
+    private readonly onDispose: () => void,
+  ) {}
 
-  async load(repo: string, dtype: string, device: Device | 'auto', onProgress?: (p: Progress) => void): Promise<{ device: Device }> {
-    trace('slot.load', repo, dtype, device, 'mock=', mock);
-    let target = await resolveDevice(device);
+  async load(repo: string, dtype: string, onProgress?: (p: Progress) => void): Promise<{ device: Device }> {
+    trace('slot.load', repo, dtype, 'mock=', mock);
+    let target = await resolveDevice();
     trace('slot.load device', target);
     const key = `${repo}|${dtype}|${target}|${mock}`;
     if (this.instance && this.key === key) return { device: this.device };
@@ -87,12 +81,18 @@ class Slot<T extends { dispose(): void }> {
     return { device: target };
   }
 
-  dispose(): void {
+  private dispose(): void {
     this.instance?.dispose();
     this.instance = null;
     this.key = '';
+    this.onDispose();
   }
 }
+
+const depthCache = new Map<string, DepthMap>();
+const CACHE_LIMIT = 6;
+/** Which image the loaded segmenter currently holds embeddings for. */
+let samImageKey = '';
 
 const depth = new Slot<DepthEstimator>(async (repo, dtype, device, onProgress) => {
   if (mock) {
@@ -105,7 +105,7 @@ const depth = new Slot<DepthEstimator>(async (repo, dtype, device, onProgress) =
   const est = new TransformersDepthEstimator(repo, dtype, device);
   await est.load(onProgress);
   return est;
-});
+}, () => depthCache.clear());
 
 const sam = new Slot<Segmenter>(async (repo, dtype, device, onProgress) => {
   if (mock) {
@@ -119,11 +119,9 @@ const sam = new Slot<Segmenter>(async (repo, dtype, device, onProgress) => {
   const seg = new TransformersSegmenter(repo, dtype, device);
   await seg.load(onProgress);
   return seg;
+}, () => {
+  samImageKey = '';
 });
-
-const depthCache = new Map<string, DepthMap>();
-const CACHE_LIMIT = 6;
-let samImageKey = '';
 
 const api: DepthApi = {
   configure(o) {
@@ -131,17 +129,7 @@ const api: DepthApi = {
     mock = o.mock;
   },
 
-  status() {
-    return { baseUrl, mock, depth: depth.key, sam: sam.key };
-  },
-
-  hasWebGPU: detectWebGPU,
-
-  async loadDepth(repo, dtype, device, onProgress) {
-    const r = await depth.load(repo, dtype, device, onProgress);
-    depthCache.clear();
-    return r;
-  },
+  loadDepth: (repo, dtype, onProgress) => depth.load(repo, dtype, onProgress),
 
   async estimateDepth(img, cacheKey) {
     if (!depth.instance) throw new Error('No depth model loaded');
@@ -154,32 +142,20 @@ const api: DepthApi = {
     return result;
   },
 
-  disposeDepth() {
-    depth.dispose();
-    depthCache.clear();
-  },
-
-  async loadSam(repo, dtype, device, onProgress) {
-    const r = await sam.load(repo, dtype, device, onProgress);
-    samImageKey = '';
-    return r;
-  },
+  loadSam: (repo, dtype, onProgress) => sam.load(repo, dtype, onProgress),
 
   async setSamImage(img, key) {
     if (!sam.instance) throw new Error('No segmentation model loaded');
-    if (samImageKey === `${sam.key}|${key}`) return;
+    const imageKey = `${sam.key}|${key}`;
+    if (samImageKey === imageKey) return;
+    samImageKey = ''; // stays invalid if the embedding fails part-way
     await sam.instance.setImage(img);
-    samImageKey = `${sam.key}|${key}`;
+    samImageKey = imageKey;
   },
 
   async segment(points) {
     if (!sam.instance) throw new Error('No segmentation model loaded');
     return sam.instance.segment(points);
-  },
-
-  disposeSam() {
-    sam.dispose();
-    samImageKey = '';
   },
 };
 

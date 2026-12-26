@@ -26,7 +26,6 @@ export interface ObjState {
   error: string | null;
   /** Last z-buffer (already for the output size) so range changes do not re-rasterise. */
   zbuf: ZBuffer | null;
-  lastRange: { near: number; far: number } | null;
   /** The live viewport camera; set by the viewport, read when baking. */
   camera: Camera | null;
   /** Bumped by the viewport when the user stops orbiting. */
@@ -46,7 +45,6 @@ export const useObjStore = create<ObjState>()((set) => ({
   baking: false,
   error: null,
   zbuf: null,
-  lastRange: null,
   camera: null,
   cameraVersion: 0,
   set: (patch) => set(patch),

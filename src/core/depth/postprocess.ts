@@ -2,8 +2,15 @@ import { createMask } from '../mask/create';
 import type { MaskBitmap } from '../mask/types';
 import type { DepthMap } from './types';
 
-/** Min/max normalisation to 0..1 (flat maps become all zeros). */
+const normalized = new WeakMap<DepthMap, DepthMap>();
+
+/**
+ * Min/max normalisation to 0..1 (flat maps become all zeros). The result is cached per input map
+ * and shared between callers, so neither may be modified afterwards.
+ */
 export function normalizeDepth(d: DepthMap): DepthMap {
+  const cached = normalized.get(d);
+  if (cached) return cached;
   let min = Infinity;
   let max = -Infinity;
   for (const v of d.data) {
@@ -14,7 +21,9 @@ export function normalizeDepth(d: DepthMap): DepthMap {
   const out = new Float32Array(d.data.length);
   const span = max - min;
   if (span > 0) for (let i = 0; i < out.length; i++) out[i] = Number.isFinite(d.data[i]) ? (d.data[i] - min) / span : 0;
-  return { width: d.width, height: d.height, data: out };
+  const result: DepthMap = { width: d.width, height: d.height, data: out };
+  normalized.set(d, result);
+  return result;
 }
 
 /** Bilinear resample of a depth map. */

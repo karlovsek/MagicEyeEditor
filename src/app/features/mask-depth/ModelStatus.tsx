@@ -1,5 +1,5 @@
 import { Cpu, Download, TriangleAlert, Zap } from 'lucide-react';
-import { availableDtypes, modelByRepo, type ModelsManifest } from '@/core/depth';
+import { availableDtypes, modelByRepo } from '@/core/depth';
 import { isMockMl } from '@/app/lib/workers';
 import { useDepthStore } from './depthStore';
 
@@ -40,12 +40,12 @@ export function ModelStatus({ repo, dtype }: Props) {
   if (manifest === 'missing') return <Missing what="No models found in models/." />;
 
   const spec = modelByRepo(repo);
-  const dtypes = spec ? availableDtypes(spec, manifest as ModelsManifest) : [];
+  const dtypes = spec ? availableDtypes(spec, manifest) : [];
   if (!spec || dtypes.length === 0) return <Missing what={`${spec?.label ?? repo} has not been downloaded.`} />;
   if (!dtypes.includes(dtype)) {
     return <Missing what={`The ${dtype} variant of ${spec.label} is not present (available: ${dtypes.join(', ')}).`} />;
   }
-  if (!(manifest as ModelsManifest).ort) return <Missing what="The ONNX runtime files are missing from models/ort." />;
+  if (!manifest.ort) return <Missing what="The ONNX runtime files are missing from models/ort." />;
 
   return (
     <div className="flex flex-col gap-1.5 text-[11px] text-muted">

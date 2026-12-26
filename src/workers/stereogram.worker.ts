@@ -1,4 +1,4 @@
-import { expose } from 'comlink';
+import { expose, transfer } from 'comlink';
 import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import { renderStereogram, type StereogramParams } from '@/core/stereogram';
 import { rasterizeDepth, type ObjMesh } from '@/core/obj';
@@ -11,10 +11,12 @@ export interface StereogramApi {
 
 const api: StereogramApi = {
   render(mask, params, pattern) {
-    return renderStereogram(mask, params, pattern ?? null);
+    const img = renderStereogram(mask, params, pattern ?? null);
+    return transfer(img, [img.data.buffer]);
   },
   rasterizeObj(mesh, viewProj, width, height) {
-    return rasterizeDepth(mesh, viewProj, width, height);
+    const z = rasterizeDepth(mesh, viewProj, width, height);
+    return transfer(z, [z.buffer]);
   },
 };
 

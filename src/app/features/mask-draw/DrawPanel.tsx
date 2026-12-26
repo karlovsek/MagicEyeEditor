@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowLeftRight, Blend, Brush, Circle, Droplets, Eraser, Hand, PaintBucket, Pentagon, Pipette, Redo2, Square, Undo2 } from 'lucide-react';
 import { Button, Field, Section, Segmented, Slider, SwitchRow, Tip } from '@/app/components/ui';
 import { createMask } from '@/core/mask/create';
 import { useStore } from '@/app/store';
 import { cn } from '@/app/lib/cn';
-import { drawHistory, useDrawStore, type DrawTool } from './tools';
+import { useEnsureMaskVisible } from '@/app/lib/useEnsureMaskVisible';
+import { drawHistory, redoDrawing, undoDrawing, useDrawStore, type DrawTool } from './tools';
 
 const TOOLS: { id: DrawTool; label: string; key: string; icon: LucideIcon }[] = [
   { id: 'brush', label: 'Brush', key: 'B', icon: Brush },
@@ -37,13 +37,7 @@ export function DrawPanel() {
   const setMask = useStore((s) => s.setMask);
   const width = useStore((s) => s.params.width);
   const height = useStore((s) => s.params.height);
-  const view = useStore((s) => s.view);
-  const setView = useStore((s) => s.setView);
-
-  // Drawing needs the mask on screen.
-  useEffect(() => {
-    if (view === 'stereogram') setView('split');
-  }, [view, setView]);
+  useEnsureMaskVisible();
 
   const brushLike = d.tool === 'brush' || d.tool === 'eraser' || d.tool === 'blur';
 
@@ -60,12 +54,12 @@ export function DrawPanel() {
         action={
           <div className="flex gap-1">
             <Tip content="Undo (Ctrl+Z)" side="bottom">
-              <Button size="icon-sm" variant="ghost" aria-label="Undo" disabled={!drawHistory.canUndo} onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true }))}>
+              <Button size="icon-sm" variant="ghost" aria-label="Undo" disabled={!drawHistory.canUndo} onClick={undoDrawing}>
                 <Undo2 />
               </Button>
             </Tip>
             <Tip content="Redo (Ctrl+Y)" side="bottom">
-              <Button size="icon-sm" variant="ghost" aria-label="Redo" disabled={!drawHistory.canRedo} onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', ctrlKey: true }))}>
+              <Button size="icon-sm" variant="ghost" aria-label="Redo" disabled={!drawHistory.canRedo} onClick={redoDrawing}>
                 <Redo2 />
               </Button>
             </Tip>

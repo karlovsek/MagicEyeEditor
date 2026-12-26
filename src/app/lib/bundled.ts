@@ -1,7 +1,7 @@
 import type { Remote } from 'comlink';
 import type { DbApi } from '@/workers/sqlite.worker';
 import type { AssetKind } from '@/core/db';
-import { fileToRgba, makeThumb } from './imageio';
+import { bytesToRgba, makeThumb } from './imageio';
 
 export interface ManifestEntry {
   id: string;
@@ -79,7 +79,7 @@ export async function importBundledAssets(
       const res = await fetch(assetUrl(entry.file));
       if (!res.ok) continue;
       const bytes = new Uint8Array(await res.arrayBuffer());
-      const rgba = await fileToRgba(new Blob([bytes as BlobPart], { type: entry.mime }));
+      const rgba = await bytesToRgba(bytes, entry.mime);
       const thumb = await makeThumb(rgba, THUMB_SIZE);
       await db.assetsInsert(kind, {
         name: entry.name,

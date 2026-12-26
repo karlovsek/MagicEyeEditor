@@ -6,8 +6,10 @@ export interface BakeOptions {
   near?: number;
   /** Depth value that maps to 1. */
   far?: number;
+  /** Clip range as fractions of the covered depth extent (0 = nearest, 1 = farthest); overrides `near`/`far`. */
+  range?: { nearT: number; farT: number };
   /** When set, NDC depth is linearised to eye distance with these camera planes first. */
-  perspective?: { near: number; far: number };
+  perspective?: { near: number; far: number } | null;
   invert?: boolean;
 }
 
@@ -42,8 +44,15 @@ export function depthBufferToMask(z: Float32Array, width: number, height: number
   }
   if (!Number.isFinite(autoNear)) return { mask, autoNear: 0, autoFar: 1 };
 
-  const near = o.near ?? autoNear;
-  const far = o.far ?? autoFar;
+  let near = o.near ?? autoNear;
+  let far = o.far ?? autoFar;
+  if (o.range) {
+    // Keep the ends at least 1 % apart so the ramp never collapses.
+    const { nearT, farT } = o.range;
+    const extent = autoFar - autoNear;
+    near = autoNear + extent * Math.min(nearT, farT - 0.01);
+    far = autoNear + extent * Math.max(farT, nearT + 0.01);
+  }
   const span = far - near;
   for (let i = 0; i < depth.length; i++) {
     const d = depth[i];

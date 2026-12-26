@@ -4,10 +4,7 @@ import type { PreviewZoom } from '@/app/store';
 import { Segmented } from '@/app/components/ui';
 import { drawRgbaToCanvas } from '@/app/lib/imageio';
 import { cn } from '@/app/lib/cn';
-
-function isEditableTarget(t: EventTarget | null): boolean {
-  return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
-}
+import { isEditableTarget } from '@/app/lib/dom';
 
 const ZOOM_OPTIONS: { value: PreviewZoom; label: string; title: string }[] = [
   { value: 'actual', label: '100 %', title: 'One output pixel per screen pixel: the size the image is meant to be viewed at (1)' },

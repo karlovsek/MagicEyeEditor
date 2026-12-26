@@ -2,6 +2,7 @@ import { wrap, type Remote } from 'comlink';
 import type { StereogramApi } from '@/workers/stereogram.worker';
 import type { DbApi } from '@/workers/sqlite.worker';
 import type { DepthApi } from '@/workers/depth.worker';
+import { WORKER_LOG_CHANNEL } from '@/workers/logChannel';
 
 let stereogram: Remote<StereogramApi> | null = null;
 let db: Remote<DbApi> | null = null;
@@ -30,7 +31,7 @@ let logChannel: BroadcastChannel | null = null;
 /** Mirrors worker diagnostics into the page console (workers' own console output is easy to miss). */
 function attachWorkerLog(): void {
   if (logChannel || typeof BroadcastChannel === 'undefined') return;
-  logChannel = new BroadcastChannel('magiceye-worker-log');
+  logChannel = new BroadcastChannel(WORKER_LOG_CHANNEL);
   logChannel.onmessage = (e) => {
     const [source, ...rest] = e.data as unknown[];
     console.debug(`[${String(source)}]`, ...rest);

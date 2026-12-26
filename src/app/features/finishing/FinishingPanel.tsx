@@ -6,14 +6,10 @@ import { encodeMaskPng } from '@/core/png';
 import { useStore } from '@/app/store';
 import { isDefaultFinishing } from '@/app/store/maskSlice';
 import { downloadBytes } from '@/app/lib/download';
+import { histogramPath } from '@/app/lib/histogramPath';
 
 function Histogram({ data }: { data: Uint32Array }) {
-  const path = useMemo(() => {
-    const max = Math.log1p(Math.max(1, ...Array.from(data)));
-    const pts: string[] = [];
-    for (let i = 0; i < 256; i++) pts.push(`${(i / 255) * 100},${100 - (Math.log1p(data[i]) / max) * 100}`);
-    return `M0,100 L${pts.join(' L')} L100,100 Z`;
-  }, [data]);
+  const path = useMemo(() => histogramPath(data), [data]);
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-14 w-full rounded-sm border border-line bg-ink" aria-label="Mask value histogram">
       <path d={path} className="fill-accent/60" />
@@ -49,8 +45,8 @@ export function FinishingPanel() {
 
   const save = async () => {
     const name = saveName.trim() || maskName;
-    const id = await saveMaskToLibrary(effective, name, maskSource, maskSourceParams, encodeMaskPng(effective));
-    setSaved(id ? name : null);
+    await saveMaskToLibrary(effective, name, maskSource, maskSourceParams);
+    setSaved(name);
     setSaveName('');
   };
 
