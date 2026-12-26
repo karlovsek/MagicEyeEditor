@@ -31,6 +31,8 @@ export function RoiEditor() {
   const samMask = useDepthStore((s) => s.samMask);
   const tool = useDepthStore((s) => s.roiTool);
   const set = useDepthStore((s) => s.set);
+  const clearLasso = useDepthStore((s) => s.clearLasso);
+  const clearSubject = useDepthStore((s) => s.clearSubject);
   const imgRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x0: number; y0: number } | null>(null);
@@ -108,12 +110,12 @@ export function RoiEditor() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (tool === 'lasso') set({ lasso: [] });
-      if (tool === 'segment') set({ samPoints: [], samMask: null });
+      if (tool === 'lasso') clearLasso();
+      if (tool === 'segment') clearSubject();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [tool, set]);
+  }, [tool, clearLasso, clearSubject]);
 
   if (!image) return null;
 

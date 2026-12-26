@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { Crop, ImagePlus, Lasso, MousePointerClick, Sparkles, X } from 'lucide-react';
 import { Button, Field, FileDrop, Section, Segmented, SimpleSelect } from '@/app/components/ui';
-import { availableDtypes, depthModels, depthToMask, MODELS, normalizeDepth } from '@/core/depth';
-import { createMask } from '@/core/mask/create';
+import { availableDtypes, depthModelOptions, depthModels, depthToMask, MODELS, pickDtype } from '@/core/depth';
 import { cropRgba } from '@/core/mask/crop';
-import { fillPolygon } from '@/core/mask/draw';
-import type { MaskBitmap } from '@/core/mask/types';
 import { fileStem } from '@/app/lib/download';
 import { fileToRgba } from '@/app/lib/imageio';
 import { quickHash } from '@/app/lib/hash';
 import { useEnsureMaskVisible } from '@/app/lib/useEnsureMaskVisible';
 import { useStore } from '@/app/store';
-import { regionKeyOf, useDepthStore, type RoiTool } from './depthStore';
+import { depthMaskOptions, regionKeyOf, useDepthStore, type RoiTool } from './depthStore';
 import { ModelStatus } from './ModelStatus';
 import { DepthClip } from './DepthClip';
 
@@ -68,7 +65,7 @@ export function DepthPanel() {
   const manifest = typeof d.manifest === 'object' ? d.manifest : null;
   const spec = models.find((m) => m.repo === settings.depthModel) ?? models[0];
   const dtypes = availableDtypes(spec, manifest);
-  const dtype = dtypes.includes(settings.depthDtype) ? settings.depthDtype : (dtypes[0] ?? settings.depthDtype);
+  const dtype = pickDtype(dtypes, settings.depthDtype);
   const samSpec = MODELS.find((m) => m.kind === 'sam' && m.repo === settings.samModel) ?? MODELS.find((m) => m.kind === 'sam')!;
   const samDtypes = availableDtypes(samSpec, manifest);
   const samAvailable = samDtypes.length > 0;
@@ -100,26 +97,11 @@ export function DepthPanel() {
   }, [d.samMask]);
 
   // Resulting mask: depth → clip → background handling. Recomputed live and pushed to the store.
-  const result: MaskBitmap | null = useMemo(() => {
-    if (!d.depth || !d.image) return null;
-    let background: MaskBitmap | null = null;
-    if (d.bgMode === 'lasso' && d.lasso.length >= 3) {
-      const bg = createMask(d.depth.width, d.depth.height, 0);
-      const ox = d.crop?.x ?? 0;
-      const oy = d.crop?.y ?? 0;
-      fillPolygon(bg, d.lasso.map((p) => ({ x: p.x - ox, y: p.y - oy })), 255);
-      background = bg;
-    } else if (d.bgMode === 'threshold') {
-      const n = normalizeDepth(d.depth);
-      const bg = createMask(d.depth.width, d.depth.height, 0);
-      const cut = d.invert ? 1 - d.bgThreshold : d.bgThreshold;
-      for (let i = 0; i < n.data.length; i++) bg.data[i] = (d.invert ? n.data[i] <= cut : n.data[i] >= cut) ? 255 : 0;
-      background = bg;
-    } else if (d.bgMode === 'segment' && d.samMask) {
-      background = d.samMask;
-    }
-    return depthToMask(d.depth, { near: d.near, far: d.far, invert: d.invert, background });
-  }, [d.depth, d.image, d.near, d.far, d.invert, d.bgMode, d.bgThreshold, d.lasso, d.crop, d.samMask]);
+  const { depth, near, far, invert, bgMode, bgThreshold, lasso, crop, samMask } = d;
+  const result = useMemo(
+    () => depth && depthToMask(depth, depthMaskOptions(depth, { near, far, invert, bgMode, bgThreshold, lasso, crop, samMask })),
+    [depth, near, far, invert, bgMode, bgThreshold, lasso, crop, samMask],
+  );
 
   useEffect(() => {
     if (result) setMask(result, { name: `Photo: ${d.imageName ?? 'depth'}`, source: 'depth', params: null, id: null });
@@ -163,12 +145,12 @@ export function DepthPanel() {
               </Button>
             )}
             {d.lasso.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => d.set({ lasso: [], bgMode: d.bgMode === 'lasso' ? 'none' : d.bgMode })}>
+              <Button size="sm" variant="ghost" onClick={() => d.clearLasso()}>
                 <X /> Lasso ({d.lasso.length} points)
               </Button>
             )}
             {d.samPoints.length > 0 && (
-              <Button size="sm" variant="ghost" onClick={() => d.set({ samPoints: [], samMask: null, bgMode: d.bgMode === 'segment' ? 'none' : d.bgMode })}>
+              <Button size="sm" variant="ghost" onClick={() => d.clearSubject()}>
                 <X /> Subject ({d.samPoints.length} points)
               </Button>
             )}
@@ -189,7 +171,7 @@ export function DepthPanel() {
         <Field label="Depth model">
           <SimpleSelect
             value={spec.repo}
-            options={models.map((m) => ({ value: m.repo, label: m.label, description: `${m.sizeMb} MB` }))}
+            options={depthModelOptions(settings.depthDtype)}
             onValueChange={(v) => setSetting('depthModel', v)}
             aria-label="Depth model"
           />

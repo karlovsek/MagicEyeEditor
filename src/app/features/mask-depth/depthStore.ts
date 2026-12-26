@@ -2,11 +2,10 @@ import { create } from 'zustand';
 import { proxy } from 'comlink';
 import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import type { Point, Rect } from '@/core/mask/draw';
-import { MODELS, type DepthMap, type Device, type ModelsManifest, type Progress, type SegPoint } from '@/core/depth';
+import { depthBackground, MODELS, type BackgroundMode, type DepthMap, type DepthToMaskOptions, type Device, type ModelsManifest, type Progress, type SegPoint } from '@/core/depth';
 import { errorMessage } from '@/app/lib/errors';
 import { depthWorker, isMockMl, modelsBaseUrl } from '@/app/lib/workers';
 
-export type BackgroundMode = 'none' | 'lasso' | 'threshold' | 'segment';
 export type RoiTool = 'crop' | 'lasso' | 'segment' | 'none';
 
 export interface DepthState {
@@ -38,7 +37,10 @@ export interface DepthState {
   samStatus: 'idle' | 'loading-model' | 'segmenting' | 'ready' | 'error';
   samError: string | null;
   samProgress: { file: string; loaded: number; total: number } | null;
-  set(patch: Partial<Omit<DepthState, 'set' | 'checkModels' | 'estimate' | 'segment'>>): void;
+  set(patch: Partial<Omit<DepthState, 'set' | 'clearLasso' | 'clearSubject' | 'checkModels' | 'estimate' | 'segment'>>): void;
+  /** Both also leave the background mode that depended on what was cleared. */
+  clearLasso(): void;
+  clearSubject(): void;
   checkModels(): Promise<void>;
   estimate(repo: string, dtype: string, region: RgbaBitmap, regionKey: string): Promise<void>;
   segment(repo: string, dtype: string, region: RgbaBitmap, regionKey: string, points: SegPoint[]): Promise<void>;
@@ -47,6 +49,13 @@ export interface DepthState {
 /** Identifies the image region being worked on; cache key and staleness check for model results. */
 export function regionKeyOf(s: Pick<DepthState, 'imageKey' | 'crop'>): string {
   return s.imageKey + JSON.stringify(s.crop);
+}
+
+type MaskSettings = Pick<DepthState, 'near' | 'far' | 'invert' | 'bgMode' | 'bgThreshold' | 'lasso' | 'crop' | 'samMask'>;
+
+/** How the current settings turn `depth` into a mask; shared by the live mask and the 16-bit export. */
+export function depthMaskOptions(depth: DepthMap, s: MaskSettings): DepthToMaskOptions {
+  return { near: s.near, far: s.far, invert: s.invert, background: depthBackground(depth, s) };
 }
 
 /** Pretends every registered model file was downloaded. */
@@ -82,6 +91,8 @@ export const useDepthStore = create<DepthState>()((set, get) => ({
   samError: null,
   samProgress: null,
   set: (patch) => set(patch),
+  clearLasso: () => set((s) => ({ lasso: [], bgMode: s.bgMode === 'lasso' ? 'none' : s.bgMode })),
+  clearSubject: () => set((s) => ({ samPoints: [], samMask: null, bgMode: s.bgMode === 'segment' ? 'none' : s.bgMode })),
 
   async checkModels() {
     if (isMockMl()) {

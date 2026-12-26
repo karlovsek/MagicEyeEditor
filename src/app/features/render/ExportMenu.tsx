@@ -16,7 +16,7 @@ import { useStore } from '@/app/store';
 import { rgbaToBlob } from '@/app/lib/imageio';
 import { downloadBytes, timestampSlug } from '@/app/lib/download';
 import { errorMessage } from '@/app/lib/errors';
-import { useDepthStore } from '@/app/features/mask-depth/depthStore';
+import { depthMaskOptions, useDepthStore } from '@/app/features/mask-depth/depthStore';
 
 const slug = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'export';
 
@@ -34,9 +34,6 @@ export function ExportMenu() {
   const importLibrary = useStore((s) => s.importLibrary);
   const dbReady = useStore((s) => s.dbStatus === 'ready');
   const depth = useDepthStore((s) => s.depth);
-  const depthNear = useDepthStore((s) => s.near);
-  const depthFar = useDepthStore((s) => s.far);
-  const depthInvert = useDepthStore((s) => s.invert);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -81,7 +78,7 @@ export function ExportMenu() {
     run('Exporting…', async () => {
       if (!depth) return;
       downloadBytes(
-        encodeDepthPng16(depthToMask16(depth, { near: depthNear, far: depthFar, invert: depthInvert })),
+        encodeDepthPng16(depthToMask16(depth, depthMaskOptions(depth, useDepthStore.getState()))),
         `${slug(maskName)}-depth16.png`,
         'image/png',
       );

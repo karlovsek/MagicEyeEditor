@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Field, Segmented, Slider, SwitchRow } from '@/app/components/ui';
-import { depthHistogram, normalizeDepth } from '@/core/depth';
+import { depthHistogram, normalizeDepth, type BackgroundMode } from '@/core/depth';
 import type { MaskBitmap } from '@/core/mask/types';
 import { histogramPath } from '@/app/lib/histogramPath';
 import { drawMaskToCanvas } from '@/app/lib/imageio';
-import { useDepthStore, type BackgroundMode } from './depthStore';
+import { useDepthStore } from './depthStore';
 
 interface Props {
   result: MaskBitmap | null;

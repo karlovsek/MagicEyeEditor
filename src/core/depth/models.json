@@ -7,6 +7,8 @@
       "repo": "onnx-community/depth-anything-v2-small",
       "files": ["config.json", "preprocessor_config.json", "onnx/model_q4f16.onnx", "onnx/model_fp16.onnx"],
       "dtypes": ["q4f16", "fp16"],
+      "summary": "Fast",
+      "dtypeMb": { "q4f16": 19, "fp16": 50 },
       "sizeMb": 69,
       "optional": false
     },
@@ -17,6 +19,8 @@
       "repo": "onnx-community/depth-anything-v2-base",
       "files": ["config.json", "preprocessor_config.json", "onnx/model_q4f16.onnx"],
       "dtypes": ["q4f16"],
+      "summary": "Better detail",
+      "dtypeMb": { "q4f16": 70 },
       "sizeMb": 70,
       "optional": true
     },
