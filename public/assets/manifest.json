@@ -1,5 +1,5 @@
 {
-  "version": "da5c12cf07119fba",
+  "version": "f65d08f98ce8ba56",
   "entries": [
     {
       "id": "esb-m-1147",
@@ -16,6 +16,21 @@
       "sourceUrl": "https://s3.amazonaws.com/easystereogrambuilder-prod/data/gallery/1/1147/f.jpg",
       "tags": [
         "community"
+      ]
+    },
+    {
+      "id": "sample-m-candle",
+      "kind": "mask",
+      "name": "Candle",
+      "file": "assets/masks/sample-candle.png",
+      "mime": "image/png",
+      "width": 844,
+      "height": 1500,
+      "sha256": "539b35c39f2dc347397e00c17cdd53aa571f50b729b4125e4de9f4d0260cadce",
+      "origin": "sample",
+      "attribution": "Depth recovered from a stereogram supplied by the project owner",
+      "tags": [
+        "sample"
       ]
     },
     {
@@ -215,6 +230,21 @@
       "tags": [
         "sample",
         "shape"
+      ]
+    },
+    {
+      "id": "sample-m-shark",
+      "kind": "mask",
+      "name": "Shark",
+      "file": "assets/masks/sample-shark.png",
+      "mime": "image/png",
+      "width": 1920,
+      "height": 1080,
+      "sha256": "bc3966c880708ca27b8ead16b79af23605783178f4ec17c4350bf5425e75960d",
+      "origin": "sample",
+      "attribution": "Depth recovered from a stereogram supplied by the project owner",
+      "tags": [
+        "sample"
       ]
     },
     {

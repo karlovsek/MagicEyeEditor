@@ -61,7 +61,7 @@ export function ParamsForm() {
 
       <Section title="Viewing">
         <Field label="Resolution" value={`${Math.round(params.dpi)} dpi`} hint="90–96 matches a screen at 100 % zoom; use 150–300 for prints.">
-          <Slider min={40} max={300} step={1} value={[params.dpi]} onValueChange={([dpi]) => setParams({ dpi })} />
+          <Slider min={40} max={400} step={1} value={[params.dpi]} onValueChange={([dpi]) => setParams({ dpi })} />
         </Field>
         <Field label="Eye separation" value={`${params.eyeSepInches.toFixed(2)} in`}>
           <Slider min={2} max={3} step={0.05} value={[params.eyeSepInches]} onValueChange={([v]) => setParams({ eyeSepInches: v })} />

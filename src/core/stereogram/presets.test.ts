@@ -22,4 +22,16 @@ describe('PRESETS', () => {
   it('has unique names', () => {
     expect(new Set(PRESETS.map((p) => p.name)).size).toBe(PRESETS.length);
   });
+
+  // Width, repeat and nearest separation as measured in the reference images.
+  it.each([
+    ['Candle', 1688, 422, 335],
+    ['Shark', 3840, 320, 224],
+  ])('the %s preset matches the geometry of its reference image', (name, width, repeat, near) => {
+    const p = { ...DEFAULT_PARAMS, ...PRESETS.find((x) => x.name.startsWith(name))!.params };
+    const v = viewingInfo(p);
+    expect(p.width).toBe(width);
+    expect(v.repeatPx).toBe(repeat);
+    expect(Math.abs(v.nearPx - near)).toBeLessThanOrEqual(1);
+  });
 });

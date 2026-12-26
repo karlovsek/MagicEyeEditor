@@ -34,7 +34,7 @@ export interface SettingsSlice {
 }
 
 /** Bumped when the defaults change so existing users see the new ones once; older keys are ignored. */
-const PARAMS_KEY = 'render.params.v3';
+const PARAMS_KEY = 'render.params.v4';
 const SETTINGS_KEY = 'app.settings';
 
 function applyTheme(theme: Theme) {

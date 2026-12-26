@@ -19,6 +19,11 @@ public/assets/masks/sample-mushrooms.jpg
 ----------------------------------------
 Default mask, supplied by the project owner; not covered by the CC0 note above.
 
+public/assets/masks/sample-candle.png and sample-shark.png
+----------------------------------------------------------
+Depth maps recovered from two finished stereograms supplied by the project owner; not covered by
+the CC0 note above.
+
 Fonts
 -----
 Inter and Fraunces are bundled via the @fontsource-variable packages under the SIL Open Font

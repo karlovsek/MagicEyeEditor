@@ -32,7 +32,7 @@ fetched.
 ## How to see the image
 
 1. Keep the preview at **100 %** (the toggle in the top-right corner of the workspace, or press
-   `1`). The defaults (1440 × 1080 at 92 dpi) are tuned for a
+   `1`). The defaults (1280 × 960 at 92 dpi) are tuned for a
    32" 4K monitor at 150 % scaling at that zoom; on a smaller screen pick a smaller size: the background texture repeats every
    115 px, about 3 cm, and the nearest points shift by 15 px between the eyes. Shrinking the
    preview to fit the window makes the repeat smaller and the image harder to fuse.
