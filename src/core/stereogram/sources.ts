@@ -3,9 +3,6 @@ import { resizeRgba } from '../mask/resize';
 import { mulberry32 } from './prng';
 import type { RandomDotParams } from './types';
 
-/** Writes the RGBA colour for pixel (x, y) into `out` at byte offset `o`. */
-export type PixelSource = (x: number, y: number, out: Uint8ClampedArray, o: number) => void;
-
 export function parseHexColor(hex: string): [number, number, number] {
   let h = hex.trim().replace(/^#/, '');
   if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -14,39 +11,36 @@ export function parseHexColor(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-export function randomDotSource(p: RandomDotParams): PixelSource {
+/** Opaque RGBA pixel as one 32-bit value in memory order, so whole pixels can be copied at once. */
+function packRgb([r, g, b]: [number, number, number]): number {
+  return new Uint32Array(new Uint8Array([r, g, b, 255]).buffer)[0];
+}
+
+/** Returns a generator of packed dot colours. The sequence depends only on the parameters. */
+export function randomDotSource(p: RandomDotParams): () => number {
   const rng = mulberry32(p.seed);
-  const fg = parseHexColor(p.foreground);
-  const bg = parseHexColor(p.background);
-  const palette = (p.palette.length ? p.palette : [p.foreground]).map(parseHexColor);
+  const fg = packRgb(parseHexColor(p.foreground));
+  const bg = packRgb(parseHexColor(p.background));
+  const palette = (p.palette.length ? p.palette : [p.foreground]).map((hex) => packRgb(parseHexColor(hex)));
   const density = Math.min(1, Math.max(0, p.density));
-  return (_x, _y, out, o) => {
-    let c: [number, number, number];
-    if (rng() < density) {
-      c = p.colored ? palette[Math.min(palette.length - 1, Math.floor(rng() * palette.length))] : fg;
-    } else {
-      c = bg;
-    }
-    out[o] = c[0];
-    out[o + 1] = c[1];
-    out[o + 2] = c[2];
-    out[o + 3] = 255;
+  return () => {
+    if (rng() >= density) return bg;
+    return p.colored ? palette[Math.min(palette.length - 1, Math.floor(rng() * palette.length))] : fg;
   };
 }
 
-/** Tiles `tile` after resampling it to `tileW` pixels wide (aspect preserved). */
-export function patternSource(tile: RgbaBitmap, tileW: number): PixelSource {
-  const w = Math.max(1, Math.round(tileW));
-  const h = Math.max(1, Math.round((tile.height * w) / tile.width));
-  const scaled = resizeRgba(tile, w, h);
-  const d = scaled.data;
-  return (x, y, out, o) => {
-    const tx = ((x % w) + w) % w;
-    const ty = ((y % h) + h) % h;
-    const i = (ty * w + tx) * 4;
-    out[o] = d[i];
-    out[o + 1] = d[i + 1];
-    out[o + 2] = d[i + 2];
-    out[o + 3] = 255;
-  };
+export interface PatternTile {
+  width: number;
+  height: number;
+  /** Packed opaque pixels, row-major. */
+  pixels: Uint32Array;
+}
+
+/** Resamples `tile` to `tileW` pixels wide (aspect preserved) and makes it opaque. */
+export function patternTile(tile: RgbaBitmap, tileW: number): PatternTile {
+  const width = Math.max(1, Math.round(tileW));
+  const height = Math.max(1, Math.round((tile.height * width) / tile.width));
+  const { data } = resizeRgba(tile, width, height);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  return { width, height, pixels: new Uint32Array(data.buffer, data.byteOffset, width * height) };
 }

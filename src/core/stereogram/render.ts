@@ -1,29 +1,36 @@
 import type { MaskBitmap, RgbaBitmap } from '../mask/types';
 import { fitMask } from '../mask/resize';
-import { linkScanline } from './link';
+import { levelGeometry, linkScanline } from './link';
 import { eyeSeparationPx, separation } from './separation';
-import { patternSource, randomDotSource, type PixelSource } from './sources';
+import { patternTile, randomDotSource } from './sources';
 import type { StereogramParams } from './types';
 
+export interface PreparedDepth {
+  /** Mask fitted to the output size, one level per pixel. Read-only: may be the caller's own data. */
+  levels: Uint8ClampedArray;
+  /** z ∈ [0, 1] for each of the 256 mask levels. */
+  z: Float32Array;
+}
+
 /**
- * Fits the mask to the output size and converts it to z ∈ [0, 1] per pixel, applying the depth
- * range, inversion and cross-eyed flip.
+ * Fits the mask to the output size and maps its levels to z ∈ [0, 1], applying the depth range,
+ * inversion and cross-eyed flip.
  */
-export function prepareDepth(mask: MaskBitmap, p: StereogramParams): Float32Array {
-  const fitted = fitMask(mask, p.width, p.height, p.fit, 0);
-  const n = p.width * p.height;
-  const out = new Float32Array(n);
+export function prepareDepth(mask: MaskBitmap, p: StereogramParams): PreparedDepth {
+  const sameSize = mask.width === p.width && mask.height === p.height;
+  const fitted = sameSize ? mask : fitMask(mask, p.width, p.height, p.fit, 0);
   const lo = Math.min(1, Math.max(0, p.depthMin));
   const hi = Math.min(1, Math.max(0, p.depthMax));
   const cross = p.viewing === 'cross-eyed';
-  for (let i = 0; i < n; i++) {
-    let v = fitted.data[i] / 255;
+  const depths = new Float32Array(256);
+  for (let level = 0; level < 256; level++) {
+    let v = level / 255;
     if (p.invertDepth) v = 1 - v;
     let z = lo + (hi - lo) * v;
     if (cross) z = 1 - z;
-    out[i] = z < 0 ? 0 : z > 1 ? 1 : z;
+    depths[level] = z < 0 ? 0 : z > 1 ? 1 : z;
   }
-  return out;
+  return { levels: fitted.data, z: depths };
 }
 
 export function farSeparation(p: StereogramParams): number {
@@ -58,31 +65,31 @@ export function renderStereogram(mask: MaskBitmap, p: StereogramParams, pattern?
   const h = p.height;
   const E = eyeSeparationPx(p.dpi, p.eyeSepInches);
   const s0 = separation(0, E, p.mu);
-  const depth = prepareDepth(mask, p);
+  const { levels, z } = prepareDepth(mask, p);
+  const geometry = levelGeometry(z, E, p.mu);
 
-  const source: PixelSource =
-    p.mode === 'pattern' && pattern
-      ? patternSource(pattern, Math.max(2, Math.round(s0 * p.pattern.tileScale)))
-      : randomDotSource(p.randomDot);
+  const tile =
+    p.mode === 'pattern' && pattern ? patternTile(pattern, Math.max(2, Math.round(s0 * p.pattern.tileScale))) : null;
+  const nextDot = randomDotSource(p.randomDot);
 
   const out = new Uint8ClampedArray(w * h * 4);
+  const pixels = new Uint32Array(out.buffer);
   const same = new Int32Array(w);
-  const row = new Float32Array(w);
 
   for (let y = 0; y < h; y++) {
-    row.set(depth.subarray(y * w, (y + 1) * w));
-    linkScanline(row, same, y, E, p.mu);
     const base = y * w;
-    for (let x = w - 1; x >= 0; x--) {
-      const o = (base + x) * 4;
-      if (same[x] === x) {
-        source(x, y, out, o);
-      } else {
-        const q = (base + same[x]) * 4;
-        out[o] = out[q];
-        out[o + 1] = out[q + 1];
-        out[o + 2] = out[q + 2];
-        out[o + 3] = 255;
+    linkScanline(levels.subarray(base, base + w), same, y, geometry);
+    // Right to left, so the pixel a constraint points at is already painted.
+    if (tile) {
+      const tileRow = (y % tile.height) * tile.width;
+      for (let x = w - 1; x >= 0; x--) {
+        const link = same[x];
+        pixels[base + x] = link === x ? tile.pixels[tileRow + (x % tile.width)] : pixels[base + link];
+      }
+    } else {
+      for (let x = w - 1; x >= 0; x--) {
+        const link = same[x];
+        pixels[base + x] = link === x ? nextDot() : pixels[base + link];
       }
     }
   }

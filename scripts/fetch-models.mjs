@@ -4,23 +4,28 @@
 //
 //   node scripts/fetch-models.mjs            # required models (Depth Anything V2 Small, SlimSAM)
 //   node scripts/fetch-models.mjs --base     # also Depth Anything V2 Base
+//   node scripts/fetch-models.mjs --fp16     # also the fp16 precision of Depth Anything V2 Small
 //   node scripts/fetch-models.mjs --all      # everything listed in src/core/depth/models.json
-import { createWriteStream, existsSync, mkdirSync, readdirSync, copyFileSync, statSync, writeFileSync } from 'node:fs';
+//
+// Model and runtime files that the given flags do not select are removed from public/models.
+import { createWriteStream, existsSync, mkdirSync, copyFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { createRequire } from 'node:module';
 import registry from '../src/core/depth/models.json' with { type: 'json' };
+import { ORT_FILES, selectModels, staleFiles } from './lib/models.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'public', 'models');
 const HF = 'https://huggingface.co';
 const args = process.argv.slice(2);
-const includeAll = args.includes('--all');
-const includeBase = includeAll || args.includes('--base');
-
-const models = registry.models.filter((m) => includeAll || !m.optional || (includeBase && m.id === 'da2-base'));
+const models = selectModels(registry, {
+  all: args.includes('--all'),
+  base: args.includes('--base'),
+  fp16: args.includes('--fp16'),
+});
 
 async function head(url) {
   const res = await fetch(url, { method: 'HEAD', redirect: 'follow' });
@@ -86,15 +91,9 @@ function copyOrt() {
   }
   const dest = join(OUT, 'ort');
   mkdirSync(dest, { recursive: true });
-  let n = 0;
-  for (const f of readdirSync(dist)) {
-    if (/^ort-wasm.*\.(wasm|mjs)$/.test(f)) {
-      copyFileSync(join(dist, f), join(dest, f));
-      n++;
-    }
-  }
-  console.log(`  copied ${n} onnxruntime-web runtime files → public/models/ort`);
-  return n > 0;
+  for (const f of ORT_FILES) copyFileSync(join(dist, f), join(dest, f));
+  console.log(`  copied ${ORT_FILES.length} onnxruntime-web runtime files → public/models/ort`);
+  return true;
 }
 
 async function main() {
@@ -112,6 +111,10 @@ async function main() {
     manifest.models.push({ id: m.id, repo: m.repo, files });
   }
   manifest.ort = copyOrt();
+  for (const f of staleFiles(OUT, registry, models)) {
+    rmSync(join(OUT, f));
+    console.log(`  removed    ${f} (not selected)`);
+  }
   writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   console.log(`Wrote ${join(OUT, 'manifest.json')}`);
 }

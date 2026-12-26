@@ -1,11 +1,12 @@
 import type { AssetKind, AssetSummary } from '@/core/db';
 import { maskFromRgba } from '@/core/mask/convert';
 import { encodeMaskPng } from '@/core/png';
+import { DEFAULT_PARAMS } from '@/core/stereogram';
 import type { MaskBitmap, RgbaBitmap } from '@/core/mask/types';
 import { dbWorker } from '@/app/lib/workers';
 import { bytesToRgba, makeThumb, rgbaToBlob } from '@/app/lib/imageio';
 import { sha256Hex } from '@/app/lib/hash';
-import { DEFAULT_PATTERN_ID, findManifestEntry, importBundledAssets, THUMB_SIZE } from '@/app/lib/bundled';
+import { DEFAULT_MASK_ID, DEFAULT_PATTERN_ID, importBundledAssets, loadBundledImage, THUMB_SIZE } from '@/app/lib/bundled';
 import { downloadBytes, fileStem } from '@/app/lib/download';
 import type { SliceCreator } from './types';
 
@@ -22,10 +23,12 @@ export interface LibrarySlice {
   setLibraryFilter(f: LibraryFilter): void;
   importBundled(): Promise<void>;
   /**
-   * Applies the bundled default pattern when the texture mode is `pattern` but nothing is chosen yet.
-   * With `fallback` (the default) it switches to random dots if the pattern cannot be loaded.
+   * Applies the bundled default pattern when the texture mode is `pattern` but nothing is chosen yet,
+   * or switches to random dots if it cannot be loaded.
    */
-  ensureDefaultPattern(fallback?: boolean): Promise<void>;
+  ensureDefaultPattern(): Promise<void>;
+  /** Replaces the startup placeholder with the bundled default mask, unless the mask was changed meanwhile. */
+  loadDefaultMask(): Promise<void>;
   refreshLibrary(): Promise<void>;
   applyPattern(id: string): Promise<void>;
   applyLibraryMask(id: string): Promise<void>;
@@ -66,7 +69,7 @@ async function insertUserAsset(
   const existing = await db.assetsFindByHash(kind, hash);
   if (existing) return existing;
   const rgba = await bytesToRgba(bytes, mime);
-  const row = await db.assetsInsert(kind, {
+  return db.assetsInsert(kind, {
     name: meta.name,
     width: rgba.width,
     height: rgba.height,
@@ -81,10 +84,12 @@ async function insertUserAsset(
     attribution: null,
     hash,
   });
-  return row.id;
 }
 
-let defaultPatternInFlight = false;
+let defaultPatternLoad: Promise<void> | null = null;
+/** The bundled default pattern as last applied, until its library id is known. */
+let unlinkedDefault: { image: RgbaBitmap; hash: string } | null = null;
+
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
@@ -107,45 +112,62 @@ export const createLibrarySlice: SliceCreator<LibrarySlice> = (set, get) => ({
   },
 
   async importBundled() {
+    void get().ensureDefaultPattern();
     await get().refreshLibrary();
     let changed = true;
     try {
-      const added = await importBundledAssets(dbWorker(), (done, total) => {
-        set({ bundledProgress: { done, total } });
-        if (done % 25 === 0) {
-          void get().refreshLibrary();
-          // The default pattern is usually imported early; show it as soon as it exists.
-          void get().ensureDefaultPattern(false);
-        }
-      });
-      changed = added > 0;
+      const changes = await importBundledAssets(
+        dbWorker(),
+        (done, total) => set({ bundledProgress: { done, total } }),
+        () => void get().refreshLibrary(),
+      );
+      changed = changes > 0;
     } catch (e) {
       console.warn('[library] bundled import failed', e);
     } finally {
       set({ bundledProgress: null });
       if (changed) await get().refreshLibrary();
     }
+    // The default pattern was applied from its file; now that it is in the library, select it there.
     await get().ensureDefaultPattern();
+    if (!unlinkedDefault) return;
+    const { image, hash } = unlinkedDefault;
+    const id = await dbWorker().assetsFindByHash('patterns', hash);
+    if (id && get().pattern === image) set({ patternId: id });
+    unlinkedDefault = null;
   },
 
-  async ensureDefaultPattern(fallback = true) {
-    const { params, patternId } = get();
-    if (params.mode !== 'pattern' || patternId || defaultPatternInFlight) return;
-    defaultPatternInFlight = true;
-    try {
-      const entry = await findManifestEntry(DEFAULT_PATTERN_ID);
-      const id = entry ? await dbWorker().assetsFindByHash('patterns', entry.sha256) : null;
-      if (id) {
-        await get().applyPattern(id);
-        if (get().patternId) return;
+  ensureDefaultPattern() {
+    const needed = () => get().params.mode === 'pattern' && !get().pattern;
+    if (!needed()) return defaultPatternLoad ?? Promise.resolve();
+    defaultPatternLoad ??= (async () => {
+      try {
+        // Read straight from the bundled file: the library import can take a while on first run.
+        const loaded = await loadBundledImage(DEFAULT_PATTERN_ID);
+        if (loaded && needed()) {
+          unlinkedDefault = { image: loaded.rgba, hash: loaded.entry.sha256 };
+          get().setPattern(loaded.rgba, null, loaded.entry.name);
+        }
+      } catch (e) {
+        console.warn('[library] default pattern unavailable', e);
+      } finally {
+        defaultPatternLoad = null;
       }
+      // Never leave the preview empty: fall back to random dots.
+      if (needed()) get().setParams({ mode: 'random-dot' });
+    })();
+    return defaultPatternLoad;
+  },
+
+  async loadDefaultMask() {
+    const placeholder = get().mask;
+    try {
+      const loaded = await loadBundledImage(DEFAULT_MASK_ID, Math.max(DEFAULT_PARAMS.width, DEFAULT_PARAMS.height));
+      if (!loaded || get().mask !== placeholder) return;
+      get().setMask(maskFromRgba(loaded.rgba), { name: loaded.entry.name, source: 'sample', params: { id: DEFAULT_MASK_ID } });
     } catch (e) {
-      console.warn('[library] default pattern unavailable', e);
-    } finally {
-      defaultPatternInFlight = false;
+      console.warn('[library] default mask unavailable', e);
     }
-    // Never leave the preview empty: fall back to random dots.
-    if (fallback && get().params.mode === 'pattern' && !get().patternId) get().setParams({ mode: 'random-dot' });
   },
 
   async refreshLibrary() {

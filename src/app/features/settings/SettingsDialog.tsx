@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Settings } from 'lucide-react';
 import { Button, Dialog, DialogContent, DialogTrigger, Field, Segmented, SimpleSelect, Tip } from '@/app/components/ui';
-import { depthModelOptions, depthModels, pickDtype } from '@/core/depth';
+import { depthModelOptions, depthModels, offeredDtypes, pickDtype } from '@/core/depth';
+import { useDepthStore } from '@/app/features/mask-depth/depthStore';
 import { useStore, type AppSettings, type Theme } from '@/app/store';
 
 const DTYPE_HINTS: Record<string, string> = {
@@ -18,7 +19,10 @@ export function SettingsDialog() {
   const [armed, setArmed] = useState(false);
 
   const models = depthModels();
-  const { dtypes } = models.find((m) => m.repo === settings.depthModel) ?? models[0];
+  const modelsState = useDepthStore((s) => s.manifest);
+  const checkModels = useDepthStore((s) => s.checkModels);
+  const manifest = typeof modelsState === 'object' ? modelsState : null;
+  const dtypes = offeredDtypes(models.find((m) => m.repo === settings.depthModel) ?? models[0], manifest);
 
   const persistenceText =
     dbStatus === 'pending'
@@ -30,7 +34,12 @@ export function SettingsDialog() {
           : 'Private file storage is unavailable here; the library is kept in memory and snapshotted to IndexedDB after each change.';
 
   return (
-    <Dialog onOpenChange={() => setArmed(false)}>
+    <Dialog
+      onOpenChange={(open) => {
+        setArmed(false);
+        if (open && modelsState === 'unknown') void checkModels();
+      }}
+    >
       <Tip content="Settings" side="bottom">
         <DialogTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Settings">
@@ -53,7 +62,7 @@ export function SettingsDialog() {
           </Field>
 
           <Field label="Depth model" hint="Used by Photo depth. Weights are loaded from this site, never downloaded at run time.">
-            <SimpleSelect value={settings.depthModel} options={depthModelOptions(settings.depthDtype)} onValueChange={(v) => setSetting('depthModel', v)} />
+            <SimpleSelect value={settings.depthModel} options={depthModelOptions(settings.depthDtype, manifest)} onValueChange={(v) => setSetting('depthModel', v)} />
           </Field>
           <Field label="Model precision">
             <SimpleSelect

@@ -24,7 +24,7 @@ fetched.
   (lighten/darken/replace/add/subtract) before rendering.
 - **Library** in real SQLite (WASM, persisted in the browser's private file system): masks,
   patterns, presets and projects, with search, favourites, rename, export, and a bundled starter
-  set (the public gallery of easystereogrambuilder.com plus procedural samples).
+  set (the 10 top-rated patterns and masks of the easystereogrambuilder.com gallery plus our own samples).
 - **Export**: stereogram PNG with the render settings embedded (drop it back onto the app to
   restore them), JPEG, 8-bit mask PNG, 16-bit depth PNG, pattern PNG, and the whole library as a
   `.sqlite` file that can be imported on another machine.
@@ -32,14 +32,16 @@ fetched.
 ## How to see the image
 
 1. Keep the preview at **100 %** (the toggle in the top-right corner of the workspace, or press
-   `1`). The defaults are tuned for a screen at that zoom: the background texture repeats every
-   120 px, about 3 cm, and the nearest points shift by 15 px between the eyes. Shrinking the
+   `1`). The defaults (1440 × 1080 at 92 dpi) are tuned for a
+   32" 4K monitor at 150 % scaling at that zoom; on a smaller screen pick a smaller size: the background texture repeats every
+   115 px, about 3 cm, and the nearest points shift by 15 px between the eyes. Shrinking the
    preview to fit the window makes the repeat smaller and the image harder to fuse.
-2. Start with the bundled **sphere** mask and the **Colour noise** pattern, which the app loads on
-   first run. Big, smooth shapes are far easier than text or fine detail.
+2. Start with the bundled **Mushrooms** mask and the **Colour noise** pattern, which the app loads on
+   first run. If it is hard to see at first, try the **Sphere** shape in the library: big, smooth
+   shapes are far easier than text or fine detail.
 3. **Wall-eyed** (the default, and how Magic Eye books work): relax your gaze as if looking
    *through* the screen at something far away. The two alignment dots above the image drift apart
-   and become three; when the middle one is steady, look down without refocusing and the sphere
+   and become three; when the middle one is steady, look down without refocusing and the shape
    pops out of the page.
 4. **Cross-eyed**: focus on a point in front of the screen instead (a fingertip halfway to the
    screen helps), until the dots become three. Switch *Technique* to Cross-eyed for this. Depth is
@@ -53,7 +55,7 @@ fetched.
 
 ```bash
 npm install
-npm run fetch-models     # optional: Depth Anything V2 Small + SlimSAM weights → public/models/ (~100 MB)
+npm run fetch-models     # optional: Depth Anything V2 Small + SlimSAM weights → public/models/ (~60 MB)
 npm run dev              # development server
 ```
 
@@ -65,18 +67,21 @@ npm run serve            # python -m http.server 80 --directory dist  → http:/
 ```
 
 Without the model download everything works except the *Photo depth* tool, which shows how to
-fetch the weights. `npm run fetch-models -- --base` also downloads the larger Base model.
+fetch the weights. `npm run fetch-models -- --base` also downloads the larger Base model, `--fp16` the
+higher-precision (fp16) variant of the Small model (+50 MB), and `--all` both. Files that the given
+flags do not select are removed from `public/models/`, so repeat the flags you want to keep.
 Append `?mock-ml` to the URL to try the photo workflow with deterministic fake models.
 
 ### Refreshing the bundled assets
 
 ```bash
 npm run gen-samples      # procedural sample masks and patterns (deterministic)
-npm run fetch-assets     # pattern gallery + top-30 masks from easystereogrambuilder.com
+npm run fetch-assets     # 10 top-rated patterns and masks from easystereogrambuilder.com
 ```
 
 Both scripts update `public/assets/manifest.json`; the app copies new entries into the library on
-the next start. See `NOTICE` for the origin and licence of the bundled images.
+the next start and removes bundled images that were dropped, unless they are favourites, renamed or used in a
+project. See `NOTICE` for the origin and licence of the bundled images.
 
 ## Browser support
 

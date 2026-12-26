@@ -9,6 +9,7 @@
       "dtypes": ["q4f16", "fp16"],
       "summary": "Fast",
       "dtypeMb": { "q4f16": 19, "fp16": 50 },
+      "optionalDtypes": ["fp16"],
       "sizeMb": 69,
       "optional": false
     },
@@ -33,12 +34,10 @@
         "config.json",
         "preprocessor_config.json",
         "onnx/vision_encoder_quantized.onnx",
-        "onnx/prompt_encoder_mask_decoder_quantized.onnx",
-        "onnx/vision_encoder_fp16.onnx",
-        "onnx/prompt_encoder_mask_decoder_fp16.onnx"
+        "onnx/prompt_encoder_mask_decoder_quantized.onnx"
       ],
-      "dtypes": ["q8", "fp16"],
-      "sizeMb": 35,
+      "dtypes": ["q8"],
+      "sizeMb": 14,
       "optional": false
     }
   ]

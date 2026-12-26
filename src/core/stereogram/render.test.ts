@@ -3,7 +3,7 @@ import { DEFAULT_PARAMS, type StereogramParams } from './types';
 import { prepareDepth, renderStereogram } from './render';
 import { eyeSeparationPx, separation } from './separation';
 import { createMask } from '../mask/create';
-import type { RgbaBitmap } from '../mask/types';
+import type { MaskBitmap, RgbaBitmap } from '../mask/types';
 
 function params(p: Partial<StereogramParams> = {}): StereogramParams {
   return { ...DEFAULT_PARAMS, width: 200, height: 4, helperDots: false, mode: 'random-dot', ...p };
@@ -14,10 +14,16 @@ function pixel(img: RgbaBitmap, x: number, y: number): number[] {
   return Array.from(img.data.subarray(o, o + 4));
 }
 
+/** Depth of every output pixel. */
+function depths(mask: MaskBitmap, p: StereogramParams): number[] {
+  const { levels, z } = prepareDepth(mask, p);
+  return Array.from(levels, (level) => z[level]);
+}
+
 describe('prepareDepth', () => {
   it('fits with contain, centres, and maps 0..255 to depthMin..depthMax', () => {
     const m = createMask(2, 2, 255);
-    const d = prepareDepth(m, params({ width: 4, height: 2, depthMin: 0.2, depthMax: 0.8 }));
+    const d = depths(m, params({ width: 4, height: 2, depthMin: 0.2, depthMax: 0.8 }));
     expect(d.length).toBe(8);
     // Left/right columns are padding (mask value 0 → depthMin), middle two are the mask (255 → depthMax).
     expect(d[0]).toBeCloseTo(0.2, 5);
@@ -28,13 +34,13 @@ describe('prepareDepth', () => {
 
   it('inverts depth when requested', () => {
     const m = createMask(2, 2, 0);
-    const d = prepareDepth(m, params({ width: 2, height: 2, depthMax: 1, invertDepth: true }));
+    const d = depths(m, params({ width: 2, height: 2, depthMax: 1, invertDepth: true }));
     expect(d[0]).toBeCloseTo(1, 5);
   });
 
   it('flips z for cross-eyed viewing', () => {
     const m = createMask(2, 2, 255);
-    const d = prepareDepth(m, params({ width: 2, height: 2, depthMax: 1, viewing: 'cross-eyed' }));
+    const d = depths(m, params({ width: 2, height: 2, depthMax: 1, viewing: 'cross-eyed' }));
     expect(d[0]).toBeCloseTo(0, 5);
   });
 });

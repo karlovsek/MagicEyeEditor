@@ -117,9 +117,21 @@ export class AssetRepo {
     return Number(this.db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${this.table}`)[0].n);
   }
 
-  insert(a: AssetInput): AssetRow {
+  /** Every content hash in the table. */
+  hashes(): string[] {
+    return this.db.all<{ hash: string }>(`SELECT hash FROM ${this.table}`).map((r) => r.hash);
+  }
+
+  /** Stores all rows in one transaction, or none if one fails. Returns the new ids in order. */
+  insertMany(rows: AssetInput[]): string[] {
+    // One millisecond apart, ending now, so lists sorted by time keep the order of `rows`.
+    const first = this.now() - (rows.length - 1);
+    return this.db.transaction(() => rows.map((a, i) => this.insert(a, first + i)));
+  }
+
+  /** Returns the id of the new row. */
+  insert(a: AssetInput, t = this.now()): string {
     const id = a.id ?? newId(this.idPrefix());
-    const t = this.now();
     this.db.run(
       `INSERT INTO ${this.table} (id, name, width, height, mime, bytes, thumb, source, source_params, tags, favourite, origin, attribution, hash, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -142,7 +154,7 @@ export class AssetRepo {
         t,
       ],
     );
-    return this.get(id)!;
+    return id;
   }
 
   update(id: string, patch: AssetPatch): void {
@@ -161,6 +173,23 @@ export class AssetRepo {
 
   remove(id: string): void {
     this.db.run(`DELETE FROM ${this.table} WHERE id = ?`, [id]);
+  }
+
+  /**
+   * Removes bundled assets whose hash is not in `current`, except those the user has touched
+   * (favourite, renamed or otherwise edited) or uses in a project. Returns how many were removed.
+   */
+  removeRetired(current: string[]): number {
+    const before = this.count();
+    const projectColumn = this.table === 'masks' ? 'mask_id' : 'pattern_id';
+    this.db.run(
+      `DELETE FROM ${this.table}
+       WHERE origin = 'bundled' AND favourite = 0 AND updated_at = created_at
+         AND hash NOT IN (SELECT value FROM json_each(?))
+         AND NOT EXISTS (SELECT 1 FROM projects WHERE projects.${projectColumn} = ${this.table}.id)`,
+      [JSON.stringify(current)],
+    );
+    return before - this.count();
   }
 
   /** Distinct, sorted tags across all rows. */

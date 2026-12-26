@@ -12,7 +12,7 @@ const SCREEN = { dpi, eyeSepInches, mu, depthMin, depthMax };
 export const PRESETS: BuiltinPreset[] = [
   {
     name: 'Easy to see',
-    description: 'Screen defaults: 3 cm repeat, gentle 12.5 % disparity.',
+    description: 'Screen defaults: 3 cm repeat, gentle 13 % disparity.',
     params: SCREEN,
   },
   {

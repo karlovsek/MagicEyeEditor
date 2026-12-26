@@ -3,4 +3,4 @@ export { normalizeDepth, resizeDepth, depthHistogram, depthToMask, depthToMask16
 export { depthBackground, type BackgroundMode, type BackgroundOptions } from './background';
 export { FakeDepthEstimator } from './fake';
 export { FakeSegmenter } from './fakeSam';
-export { MODELS, modelByRepo, depthModels, depthModelOptions, pickDtype, availableDtypes, type ModelSpec, type ModelsManifest } from './modelRegistry';
+export { MODELS, modelByRepo, depthModels, depthModelOptions, pickDtype, availableDtypes, offeredDtypes, type ModelSpec, type ModelsManifest } from './modelRegistry';

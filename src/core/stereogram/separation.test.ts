@@ -25,13 +25,19 @@ describe('separation', () => {
 });
 
 describe('viewingInfo', () => {
-  it('describes the defaults as a 120 px repeat with 12.5 % disparity', () => {
+  it('describes the defaults as a 115 px repeat with 13 % disparity', () => {
     const v = viewingInfo(DEFAULT_PARAMS);
-    expect(v.repeatPx).toBe(120);
-    expect(v.nearPx).toBe(105);
+    expect(v.repeatPx).toBe(115);
+    expect(v.nearPx).toBe(100);
     expect(v.disparityPx).toBe(15);
-    expect(v.disparityRatio).toBeCloseTo(0.125, 5);
+    expect(v.disparityRatio).toBeCloseTo(15 / 115, 5);
     expect(v.repeatCm).toBeCloseTo(3.175, 3);
+  });
+
+  it('keeps faint mask noise on the far plane with the defaults', () => {
+    const { dpi, eyeSepInches, mu, depthMax } = DEFAULT_PARAMS;
+    const E = eyeSeparationPx(dpi, eyeSepInches);
+    expect(separation((3 / 255) * depthMax, E, mu)).toBe(separation(0, E, mu));
   });
 
   it('keeps the physical repeat when dpi changes', () => {

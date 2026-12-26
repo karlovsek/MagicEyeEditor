@@ -12,8 +12,12 @@ export default function App() {
   const requestPreview = useStore((s) => s.requestPreview);
   const initDb = useStore((s) => s.initDb);
   const importBundled = useStore((s) => s.importBundled);
+  const loadDefaultMask = useStore((s) => s.loadDefaultMask);
+  const ensureDefaultPattern = useStore((s) => s.ensureDefaultPattern);
   useEffect(() => {
     requestPreview();
+    void loadDefaultMask();
+    void ensureDefaultPattern();
     let cancelled = false;
     void initDb().then(() => {
       if (!cancelled && useStore.getState().dbStatus === 'ready') return importBundled();
@@ -21,7 +25,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [requestPreview, initDb, importBundled]);
+  }, [requestPreview, loadDefaultMask, ensureDefaultPattern, initDb, importBundled]);
 
   return (
     <TooltipProvider>

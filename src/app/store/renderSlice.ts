@@ -22,8 +22,13 @@ export interface RenderSlice {
   renderFull(): Promise<RgbaBitmap>;
 }
 
+/** Collects changes made in quick succession into one render. */
+const PREVIEW_DELAY_MS = 30;
+
 let previewTimer: ReturnType<typeof setTimeout> | null = null;
-let previewGeneration = 0;
+let previewRunning = false;
+/** Something changed while a preview was rendering. */
+let previewStale = false;
 
 /**
  * Renders at full size up to `PREVIEW_MAX_PIXELS`; above that, scales size and dpi together so
@@ -64,22 +69,31 @@ export const createRenderSlice: SliceCreator<RenderSlice> = (set, get) => ({
   },
 
   requestPreview() {
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(async () => {
+    if (previewRunning) {
+      previewStale = true;
+      return;
+    }
+    // A pending timer is left alone: it reads the latest state when it fires, so previews keep
+    // coming during a drag instead of waiting for it to end.
+    previewTimer ??= setTimeout(async () => {
       previewTimer = null;
-      const gen = ++previewGeneration;
-      const { effectiveMask, params, pattern } = get();
-      const { params: pp, scale } = previewParams(params);
+      previewRunning = true;
       set({ rendering: true });
-      const t0 = performance.now();
-      try {
-        const img = await stereogramWorker().render(effectiveMask, pp, pattern);
-        if (gen !== previewGeneration) return; // a newer request superseded this one
-        set({ preview: img, previewScale: scale, lastRenderMs: Math.round(performance.now() - t0) });
-      } finally {
-        if (gen === previewGeneration) set({ rendering: false });
-      }
-    }, 120);
+      do {
+        previewStale = false;
+        const { effectiveMask, params, pattern } = get();
+        const { params: pp, scale } = previewParams(params);
+        const t0 = performance.now();
+        try {
+          const img = await stereogramWorker().render(effectiveMask, pp, pattern);
+          set({ preview: img, previewScale: scale, lastRenderMs: Math.round(performance.now() - t0) });
+        } catch (e) {
+          console.error('[render] preview failed', e);
+        }
+      } while (previewStale);
+      previewRunning = false;
+      set({ rendering: false });
+    }, PREVIEW_DELAY_MS);
   },
 
   async renderFull() {

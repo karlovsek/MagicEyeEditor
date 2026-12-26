@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Downloads the public pattern gallery and the top-rated masks from easystereogrambuilder.com
-// into public/assets and records them in the manifest. Safe to re-run: existing files are kept.
+// Downloads the top-rated patterns and masks from the easystereogrambuilder.com gallery into
+// public/assets and records them in the manifest. Safe to re-run: existing files are kept, and
+// gallery images that are no longer among the top-rated ones are removed.
 //
-//   node scripts/fetch-assets.mjs [--masks N] [--concurrency N]
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+//   node scripts/fetch-assets.mjs [--patterns N] [--masks N] [--concurrency N]
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { fetchWithRetry, mapLimit } from './lib/http.mjs';
 import { jpegSize } from './lib/jpeg.mjs';
 import { pngSize } from './lib/png.mjs';
-import { loadManifest, saveManifest, sha256Hex, upsert } from './lib/manifest.mjs';
+import { loadManifest, pruneGallery, saveManifest, sha256Hex, upsert } from './lib/manifest.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ASSETS = join(ROOT, 'public', 'assets');
@@ -22,7 +23,8 @@ const flag = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i === -1 ? fallback : Number(args[i + 1]);
 };
-const TOP_MASKS = flag('masks', 30);
+const TOP_MASKS = flag('masks', 10);
+const TOP_PATTERNS = flag('patterns', 10);
 const CONCURRENCY = flag('concurrency', 4);
 
 /** @param {1|2} type 1 = masks, 2 = patterns */
@@ -96,10 +98,10 @@ async function main() {
   const [masks, patterns] = await Promise.all([loadCatalog(1), loadCatalog(2)]);
   console.log(`  ${masks.length} masks, ${patterns.length} patterns in the catalogs`);
 
-  const topMasks = [...masks].sort((a, b) => (b.R ?? 0) - (a.R ?? 0)).slice(0, TOP_MASKS);
+  const topRated = (items, n) => [...items].sort((a, b) => (b.R ?? 0) - (a.R ?? 0)).slice(0, n);
   const jobs = [
-    ...patterns.map((item) => ({ item, kind: 'pattern', type: 2 })),
-    ...topMasks.map((item) => ({ item, kind: 'mask', type: 1 })),
+    ...topRated(patterns, TOP_PATTERNS).map((item) => ({ item, kind: 'pattern', type: 2 })),
+    ...topRated(masks, TOP_MASKS).map((item) => ({ item, kind: 'mask', type: 1 })),
   ];
 
   const stats = { downloaded: 0, kept: 0, failed: 0 };
@@ -114,8 +116,12 @@ async function main() {
     }
   });
 
-  saveManifest(MANIFEST, entries.value);
-  console.log(`Done: ${stats.downloaded} downloaded, ${stats.kept} kept, ${stats.failed} failed. Manifest has ${entries.value.length} entries.`);
+  const { kept, removed } = pruneGallery(entries.value, { mask: TOP_MASKS, pattern: TOP_PATTERNS });
+  saveManifest(MANIFEST, kept);
+  for (const e of removed) rmSync(join(ROOT, 'public', e.file), { force: true });
+  console.log(
+    `Done: ${stats.downloaded} downloaded, ${stats.kept} kept, ${stats.failed} failed, ${removed.length} removed. Manifest has ${kept.length} entries.`,
+  );
 }
 
 main().catch((e) => {

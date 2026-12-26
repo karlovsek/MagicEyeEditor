@@ -26,6 +26,24 @@ export function upsert(entries, entry) {
   return out;
 }
 
+/**
+ * Splits off gallery (`esb`) entries that are not among the `limits[kind]` best rated of their kind.
+ * Samples are always kept.
+ * @param {{ mask: number, pattern: number }} limits
+ */
+export function pruneGallery(entries, limits) {
+  const top = new Set();
+  for (const kind of ['mask', 'pattern']) {
+    entries
+      .filter((e) => e.origin === 'esb' && e.kind === kind)
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, limits[kind])
+      .forEach((e) => top.add(e));
+  }
+  const keep = (e) => e.origin !== 'esb' || top.has(e);
+  return { kept: entries.filter(keep), removed: entries.filter((e) => !keep(e)) };
+}
+
 /** Deterministic version string derived from the entries' hashes. */
 export function manifestVersion(entries) {
   const h = createHash('sha256');

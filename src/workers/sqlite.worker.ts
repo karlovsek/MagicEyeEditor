@@ -36,7 +36,12 @@ export interface DbApi {
   assetsList(kind: AssetKind, q?: AssetQuery): AssetSummary[];
   assetsGet(kind: AssetKind, id: string): AssetRow | null;
   assetsFindByHash(kind: AssetKind, hash: string): string | null;
-  assetsInsert(kind: AssetKind, a: AssetInput): AssetRow;
+  assetsHashes(kind: AssetKind): string[];
+  assetsInsert(kind: AssetKind, a: AssetInput): string;
+  /** All rows or none, in one transaction. */
+  assetsInsertMany(kind: AssetKind, rows: AssetInput[]): string[];
+  /** Drops unused bundled assets that are not in `current` (hashes); returns how many. */
+  assetsRemoveRetired(kind: AssetKind, current: string[]): number;
   assetsUpdate(kind: AssetKind, id: string, patch: AssetPatch): void;
   assetsRemove(kind: AssetKind, id: string): void;
   projectsList(): ProjectRow[];
@@ -139,7 +144,10 @@ const api: DbApi = {
   assetsList: (kind, q) => lib[kind].list(q),
   assetsGet: (kind, id) => lib[kind].get(id),
   assetsFindByHash: (kind, hash) => lib[kind].findByHash(hash),
+  assetsHashes: (kind) => lib[kind].hashes(),
   assetsInsert: (kind, a) => lib[kind].insert(a),
+  assetsInsertMany: (kind, rows) => lib[kind].insertMany(rows),
+  assetsRemoveRetired: (kind, current) => lib[kind].removeRetired(current),
   assetsUpdate: (kind, id, patch) => lib[kind].update(id, patch),
   assetsRemove: (kind, id) => lib[kind].remove(id),
 
@@ -163,7 +171,9 @@ const api: DbApi = {
           for (const s of from.list()) {
             if (to.findByHash(s.hash)) continue;
             const row = from.get(s.id)!;
-            to.insert({ ...row, id: to.get(row.id) ? undefined : row.id, origin: row.origin === 'bundled' ? 'bundled' : 'imported' });
+            // The copy gets new timestamps, so an edited bundled asset would look untouched and could be retired.
+            const untouched = row.origin === 'bundled' && row.updated_at === row.created_at;
+            to.insert({ ...row, id: to.get(row.id) ? undefined : row.id, origin: untouched ? 'bundled' : 'imported' });
             summary[kind]++;
           }
         }

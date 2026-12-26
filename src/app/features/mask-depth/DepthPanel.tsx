@@ -171,7 +171,7 @@ export function DepthPanel() {
         <Field label="Depth model">
           <SimpleSelect
             value={spec.repo}
-            options={depthModelOptions(settings.depthDtype)}
+            options={depthModelOptions(settings.depthDtype, manifest)}
             onValueChange={(v) => setSetting('depthModel', v)}
             aria-label="Depth model"
           />

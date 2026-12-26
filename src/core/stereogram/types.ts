@@ -39,22 +39,24 @@ export interface StereogramParams {
 }
 
 /**
- * Defaults tuned to be easy to fuse on a screen at 100 % zoom: 96 CSS px per inch gives a
- * background repeat of 120 px (≈3.2 cm) and `depthMax: 0.65` keeps the near disparity at
- * 15 px, 12.5 % of the repeat. A colourful pattern texture is the default; random dots stay
+ * Defaults tuned to be easy to fuse at 100 % zoom on a 32" 4K monitor at 150 % scaling (2560 × 1440
+ * CSS px, ≈93 per inch): 1440 × 1080 fits a maximised window, and 92 dpi gives a background repeat
+ * of 115 px (≈3.2 cm). An even eye separation in px (92 × 2.5 = 230) keeps the far plane off a
+ * rounding edge, so faint noise in a mask's black areas does not show. `depthMax: 0.7` keeps the
+ * near disparity at 15 px, 13 % of the repeat. A colourful pattern texture is the default; random dots stay
  * available.
  */
 export const DEFAULT_PARAMS: StereogramParams = {
-  width: 800,
-  height: 600,
-  dpi: 96,
+  width: 1440,
+  height: 1080,
+  dpi: 92,
   eyeSepInches: 2.5,
   mu: 1 / 3,
   mode: 'pattern',
   viewing: 'parallel',
   invertDepth: false,
   depthMin: 0,
-  depthMax: 0.65,
+  depthMax: 0.7,
   fit: 'contain',
   randomDot: {
     density: 0.5,

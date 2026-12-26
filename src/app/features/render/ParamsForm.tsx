@@ -8,6 +8,7 @@ const SIZE_PRESETS = [
   { value: '800x600', label: '800 × 600' },
   { value: '1024x768', label: '1024 × 768' },
   { value: '1280x960', label: '1280 × 960' },
+  { value: '1440x1080', label: '1440 × 1080' },
   { value: '1600x1200', label: '1600 × 1200' },
   { value: '1920x1080', label: '1920 × 1080' },
   { value: 'custom', label: 'Custom' },
@@ -59,7 +60,7 @@ export function ParamsForm() {
       </Section>
 
       <Section title="Viewing">
-        <Field label="Resolution" value={`${Math.round(params.dpi)} dpi`} hint="96 matches a screen at 100 % zoom; use 150–300 for prints.">
+        <Field label="Resolution" value={`${Math.round(params.dpi)} dpi`} hint="90–96 matches a screen at 100 % zoom; use 150–300 for prints.">
           <Slider min={40} max={300} step={1} value={[params.dpi]} onValueChange={([dpi]) => setParams({ dpi })} />
         </Field>
         <Field label="Eye separation" value={`${params.eyeSepInches.toFixed(2)} in`}>
