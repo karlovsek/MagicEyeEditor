@@ -14,6 +14,7 @@ import {
 } from '@/core/db';
 import { WasmSqlDriver, type OoDb } from './wasmDriver';
 import { idbClear, idbLoad, idbSave } from './idbSnapshot';
+import { createTrace } from './trace';
 
 export type Persistence = 'opfs' | 'memory';
 
@@ -24,28 +25,26 @@ export interface ImportSummary {
   projects: number;
 }
 
+/** Called through comlink, so every method is asynchronous for the page. The database is opened on first use. */
 export interface DbApi {
-  init(): Promise<{ persistence: Persistence }>;
-  settingsGet(key: string): Promise<unknown>;
-  settingsSet(key: string, value: unknown): Promise<void>;
-  settingsAll(): Promise<Record<string, unknown>>;
-  presetsList(): Promise<PresetRow[]>;
-  presetsSave(name: string, params: object, id?: string): Promise<PresetRow>;
-  presetsRemove(id: string): Promise<void>;
-  assetsList(kind: AssetKind, q?: AssetQuery): Promise<AssetSummary[]>;
-  assetsGet(kind: AssetKind, id: string): Promise<AssetRow | null>;
-  assetsFindByHash(kind: AssetKind, hash: string): Promise<string | null>;
-  assetsInsert(kind: AssetKind, a: AssetInput): Promise<AssetRow>;
-  assetsUpdate(kind: AssetKind, id: string, patch: AssetPatch): Promise<void>;
-  assetsRemove(kind: AssetKind, id: string): Promise<void>;
-  assetsCount(kind: AssetKind): Promise<number>;
-  assetsTags(kind: AssetKind): Promise<string[]>;
-  projectsList(): Promise<ProjectRow[]>;
-  projectsGet(id: string): Promise<ProjectRow | null>;
-  projectsSave(p: ProjectInput): Promise<ProjectRow>;
-  projectsRemove(id: string): Promise<void>;
-  exportDatabase(): Promise<Uint8Array>;
-  importDatabase(bytes: Uint8Array): Promise<ImportSummary>;
+  init(): { persistence: Persistence };
+  settingsGet(key: string): unknown;
+  settingsSet(key: string, value: unknown): void;
+  presetsList(): PresetRow[];
+  presetsSave(name: string, params: object, id?: string): PresetRow;
+  presetsRemove(id: string): void;
+  assetsList(kind: AssetKind, q?: AssetQuery): AssetSummary[];
+  assetsGet(kind: AssetKind, id: string): AssetRow | null;
+  assetsFindByHash(kind: AssetKind, hash: string): string | null;
+  assetsInsert(kind: AssetKind, a: AssetInput): AssetRow;
+  assetsUpdate(kind: AssetKind, id: string, patch: AssetPatch): void;
+  assetsRemove(kind: AssetKind, id: string): void;
+  projectsList(): ProjectRow[];
+  projectsGet(id: string): ProjectRow | null;
+  projectsSave(p: ProjectInput): ProjectRow;
+  projectsRemove(id: string): void;
+  exportDatabase(): Uint8Array;
+  importDatabase(bytes: Uint8Array): ImportSummary;
   /** Drops every table and re-creates the schema. */
   resetDatabase(): Promise<void>;
 }
@@ -59,20 +58,14 @@ type Loose = any;
 const DB_FILE = '/library.sqlite3';
 const POOL_NAME = 'magiceye';
 
-// Diagnostics channel: the page mirrors these into its console (see app/lib/workers.ts).
-const log = new BroadcastChannel('magiceye-worker-log');
-function trace(...args: unknown[]): void {
-  log.postMessage(['sqlite.worker', ...args.map((a) => (a instanceof Error ? `${a.name}: ${a.message}` : a))]);
-}
-self.addEventListener('error', (e) => trace('error', e.message));
-self.addEventListener('unhandledrejection', (e) => trace('unhandledrejection', String(e.reason)));
+const trace = createTrace('sqlite.worker');
 
 let sqlite3: Sqlite3;
 let db: OoDb;
 let lib: Library;
 let persistence: Persistence = 'memory';
 let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
-let ready: Promise<{ persistence: Persistence }> | null = null;
+let ready: Promise<void> | null = null;
 
 function exportBytes(target: OoDb): Uint8Array {
   return sqlite3.capi.sqlite3_js_db_export(target.pointer) as Uint8Array;
@@ -100,7 +93,7 @@ function scheduleSnapshot(): void {
   }, 500);
 }
 
-async function openDatabase(): Promise<{ persistence: Persistence }> {
+async function openDatabase(): Promise<void> {
   trace('init: loading sqlite3');
   sqlite3 = await sqlite3InitModule();
   trace('init: sqlite3 version', sqlite3.version?.libVersion);
@@ -131,98 +124,33 @@ async function openDatabase(): Promise<{ persistence: Persistence }> {
   }
   lib = new Library(new WasmSqlDriver(db, scheduleSnapshot));
   trace('init: migrated, ready');
-  return { persistence };
-}
-
-async function ensure(): Promise<Library> {
-  if (!ready) ready = openDatabase();
-  await ready;
-  return lib;
-}
-
-function repo(kind: AssetKind) {
-  return kind === 'masks' ? lib.masks : lib.patterns;
 }
 
 const api: DbApi = {
-  init() {
-    if (!ready) ready = openDatabase();
-    return ready;
-  },
+  init: () => ({ persistence }),
 
-  async settingsGet(key) {
-    return (await ensure()).settings.get(key, undefined);
-  },
-  async settingsSet(key, value) {
-    (await ensure()).settings.set(key, value);
-  },
-  async settingsAll() {
-    return (await ensure()).settings.all();
-  },
+  settingsGet: (key) => lib.settings.get(key, undefined),
+  settingsSet: (key, value) => lib.settings.set(key, value),
 
-  async presetsList() {
-    return (await ensure()).presets.list();
-  },
-  async presetsSave(name, params, id) {
-    return (await ensure()).presets.save(name, params, id);
-  },
-  async presetsRemove(id) {
-    (await ensure()).presets.remove(id);
-  },
+  presetsList: () => lib.presets.list(),
+  presetsSave: (name, params, id) => lib.presets.save(name, params, id),
+  presetsRemove: (id) => lib.presets.remove(id),
 
-  async assetsList(kind, q) {
-    await ensure();
-    return repo(kind).list(q);
-  },
-  async assetsGet(kind, id) {
-    await ensure();
-    return repo(kind).get(id);
-  },
-  async assetsFindByHash(kind, hash) {
-    await ensure();
-    return repo(kind).findByHash(hash);
-  },
-  async assetsInsert(kind, a) {
-    await ensure();
-    return repo(kind).insert(a);
-  },
-  async assetsUpdate(kind, id, patch) {
-    await ensure();
-    repo(kind).update(id, patch);
-  },
-  async assetsRemove(kind, id) {
-    await ensure();
-    repo(kind).remove(id);
-  },
-  async assetsCount(kind) {
-    await ensure();
-    return repo(kind).count();
-  },
-  async assetsTags(kind) {
-    await ensure();
-    return repo(kind).tags();
-  },
+  assetsList: (kind, q) => lib[kind].list(q),
+  assetsGet: (kind, id) => lib[kind].get(id),
+  assetsFindByHash: (kind, hash) => lib[kind].findByHash(hash),
+  assetsInsert: (kind, a) => lib[kind].insert(a),
+  assetsUpdate: (kind, id, patch) => lib[kind].update(id, patch),
+  assetsRemove: (kind, id) => lib[kind].remove(id),
 
-  async projectsList() {
-    return (await ensure()).projects.list();
-  },
-  async projectsGet(id) {
-    return (await ensure()).projects.get(id);
-  },
-  async projectsSave(p) {
-    return (await ensure()).projects.save(p);
-  },
-  async projectsRemove(id) {
-    (await ensure()).projects.remove(id);
-  },
+  projectsList: () => lib.projects.list(),
+  projectsGet: (id) => lib.projects.get(id),
+  projectsSave: (p) => lib.projects.save(p),
+  projectsRemove: (id) => lib.projects.remove(id),
 
-  async exportDatabase() {
-    await ensure();
-    return exportBytes(db);
-  },
+  exportDatabase: () => exportBytes(db),
 
-  async importDatabase(bytes) {
-    await ensure();
+  importDatabase(bytes) {
     const tmp = new sqlite3.oo1.DB(':memory:') as OoDb;
     try {
       deserializeInto(tmp, bytes);
@@ -230,8 +158,8 @@ const api: DbApi = {
       const summary: ImportSummary = { masks: 0, patterns: 0, presets: 0, projects: 0 };
       lib.db.transaction(() => {
         for (const kind of ['masks', 'patterns'] as AssetKind[]) {
-          const from = kind === 'masks' ? src.masks : src.patterns;
-          const to = repo(kind);
+          const from = src[kind];
+          const to = lib[kind];
           for (const s of from.list()) {
             if (to.findByHash(s.hash)) continue;
             const row = from.get(s.id)!;
@@ -259,7 +187,6 @@ const api: DbApi = {
   },
 
   async resetDatabase() {
-    await ensure();
     lib.db.transaction(() => {
       for (const t of ['settings', 'presets', 'masks', 'patterns', 'projects', 'schema_version']) {
         lib.db.run(`DROP TABLE IF EXISTS ${t}`);
@@ -271,14 +198,15 @@ const api: DbApi = {
   },
 };
 
-// Wrap every method so failures are traced and never silently swallowed.
+// Wrap every method so the database is open before it runs and failures are traced, never swallowed.
 const traced = Object.fromEntries(
   Object.entries(api).map(([name, fn]) => [
     name,
     async (...args: unknown[]) => {
       trace('call', name);
       try {
-        const result = await (fn as (...a: unknown[]) => Promise<unknown>)(...args);
+        await (ready ??= openDatabase());
+        const result = await (fn as (...a: unknown[]) => unknown)(...args);
         trace('done', name);
         return result;
       } catch (e) {

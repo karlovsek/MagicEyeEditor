@@ -164,8 +164,7 @@ export const createMaskSlice: SliceCreator<MaskSlice> = (set, get) => ({
   },
 
   bakeFinishing() {
-    const { effectiveMask, maskName } = get();
-    set({ mask: effectiveMask, layers: [], finishing: DEFAULT_FINISHING, maskId: null, maskName });
+    set({ mask: get().effectiveMask, layers: [], finishing: DEFAULT_FINISHING, maskId: null });
     get().recomputeEffective();
   },
 });

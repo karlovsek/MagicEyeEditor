@@ -67,3 +67,8 @@ export const DEFAULT_PARAMS: StereogramParams = {
   pattern: { tileScale: 1 },
   helperDots: true,
 };
+
+/** Completes stored (possibly older, partial) parameters with the defaults. */
+export function withDefaultParams(p: Partial<StereogramParams>): StereogramParams {
+  return { ...DEFAULT_PARAMS, ...p, randomDot: { ...DEFAULT_PARAMS.randomDot, ...p.randomDot } };
+}

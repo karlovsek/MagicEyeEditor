@@ -7,12 +7,13 @@
 //   node scripts/fetch-models.mjs --all      # everything listed in src/core/depth/models.json
 import { createWriteStream, existsSync, mkdirSync, readdirSync, copyFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { createRequire } from 'node:module';
 import registry from '../src/core/depth/models.json' with { type: 'json' };
 
-const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'public', 'models');
 const HF = 'https://huggingface.co';
 const args = process.argv.slice(2);

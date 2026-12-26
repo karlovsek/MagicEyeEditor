@@ -6,7 +6,6 @@ import { Button } from './button';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
-export const DialogClose = DialogPrimitive.Close;
 
 interface DialogContentProps extends React.ComponentProps<typeof DialogPrimitive.Content> {
   title: string;

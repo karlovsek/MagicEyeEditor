@@ -17,7 +17,6 @@ import { useStore } from '@/app/store';
 
 export function PresetsMenu() {
   const presets = useStore((s) => s.presets);
-  const applyPreset = useStore((s) => s.applyPreset);
   const setParams = useStore((s) => s.setParams);
   const savePreset = useStore((s) => s.savePreset);
   const deletePreset = useStore((s) => s.deletePreset);
@@ -45,7 +44,7 @@ export function PresetsMenu() {
         <DropdownMenuContent align="end" className="min-w-56">
           <DropdownMenuLabel>Built in</DropdownMenuLabel>
           {PRESETS.map((p) => (
-            <DropdownMenuItem key={p.name} onSelect={() => applyPreset(p.params)}>
+            <DropdownMenuItem key={p.name} onSelect={() => setParams(p.params)}>
               <span className="flex flex-col">
                 <span>{p.name}</span>
                 <span className="text-[11px] text-muted">{p.description}</span>
@@ -59,7 +58,7 @@ export function PresetsMenu() {
               {presets.map((p) => (
                 <DropdownMenuItem
                   key={p.id}
-                  onSelect={() => applyPreset(JSON.parse(p.params) as Partial<StereogramParams>)}
+                  onSelect={() => setParams(JSON.parse(p.params) as Partial<StereogramParams>)}
                   className="group justify-between"
                 >
                   <span>{p.name}</span>

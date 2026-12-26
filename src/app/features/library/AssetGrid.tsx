@@ -26,6 +26,17 @@ const FILTERS: { value: LibraryFilter; label: string }[] = [
   { value: 'mine', label: 'Mine' },
 ];
 
+/** Subscribes on its own because the count changes for every imported file. */
+function ImportProgress() {
+  const progress = useStore((s) => s.bundledProgress);
+  if (!progress) return null;
+  return (
+    <p className="text-[11px] text-muted">
+      Adding bundled images to your library, {progress.done} of {progress.total}…
+    </p>
+  );
+}
+
 export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText, tiled, children, extraActions }: AssetGridProps) {
   const query = useStore((s) => s.libraryQuery);
   const setQuery = useStore((s) => s.setLibraryQuery);
@@ -33,7 +44,7 @@ export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText
   const setFilter = useStore((s) => s.setLibraryFilter);
   const addAssetFile = useStore((s) => s.addAssetFile);
   const loaded = useStore((s) => s.libraryLoaded);
-  const progress = useStore((s) => s.bundledProgress);
+  const importing = useStore((s) => s.bundledProgress !== null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -84,13 +95,9 @@ export function AssetGrid({ kind, assets, selectedId, onUse, addLabel, emptyText
 
       {children}
 
-      {progress && (
-        <p className="text-[11px] text-muted">
-          Adding bundled images to your library, {progress.done} of {progress.total}…
-        </p>
-      )}
+      <ImportProgress />
 
-      {loaded && assets.length === 0 && !progress ? (
+      {loaded && assets.length === 0 && !importing ? (
         <p className="rounded-md border border-dashed border-line p-4 text-center text-xs text-muted">{emptyText}</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">

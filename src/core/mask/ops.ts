@@ -1,4 +1,4 @@
-import { createMask } from './create';
+import { cloneMask, createMask } from './create';
 import type { MaskBitmap } from './types';
 
 const clamp255 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -71,23 +71,27 @@ function boxBlurPass(src: Uint8ClampedArray | Float32Array, dst: Float32Array, w
       sum += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)];
     }
   }
-  for (let x = 0; x < w; x++) {
-    let sum = 0;
-    for (let y = -r; y <= r; y++) sum += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
-    for (let y = 0; y < h; y++) {
-      dst[y * w + x] = sum * norm;
-      sum += tmp[Math.min(h - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x];
+  // Vertical pass, walked row by row (one running sum per column) to stay cache-friendly.
+  const sums = new Float64Array(w);
+  for (let y = -r; y <= r; y++) {
+    const row = Math.min(h - 1, Math.max(0, y)) * w;
+    for (let x = 0; x < w; x++) sums[x] += tmp[row + x];
+  }
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    const entering = Math.min(h - 1, y + r + 1) * w;
+    const leaving = Math.max(0, y - r) * w;
+    for (let x = 0; x < w; x++) {
+      dst[row + x] = sums[x] * norm;
+      sums[x] += tmp[entering + x] - tmp[leaving + x];
     }
   }
 }
 
 /** Gaussian-like blur (three box passes). `radius` ≈ standard deviation in pixels. */
 export function blurMask(m: MaskBitmap, radius: number): MaskBitmap {
+  if (radius <= 0) return cloneMask(m);
   const out = createMask(m.width, m.height);
-  if (radius <= 0) {
-    out.data.set(m.data);
-    return out;
-  }
   const ideal = Math.sqrt((12 * radius * radius) / 3 + 1);
   const r = Math.max(1, Math.floor((ideal - 1) / 2));
   const a = new Float32Array(m.width * m.height);
@@ -104,7 +108,7 @@ export function blurMask(m: MaskBitmap, radius: number): MaskBitmap {
  * used as a ceiling. Background stays 0.
  */
 export function feather(m: MaskBitmap, radius: number): MaskBitmap {
-  if (radius <= 0) return { width: m.width, height: m.height, data: new Uint8ClampedArray(m.data) };
+  if (radius <= 0) return cloneMask(m);
   const coverage = createMask(m.width, m.height);
   for (let i = 0; i < m.data.length; i++) coverage.data[i] = m.data[i] > 0 ? 255 : 0;
   const soft = blurMask(coverage, radius);
@@ -130,6 +134,6 @@ export function autoLevels(m: MaskBitmap, clipPercent = 0.5): MaskBitmap {
   let hi = 255;
   acc = 0;
   while (hi > lo && acc + h[hi] <= clip) acc += h[hi--];
-  if (hi <= lo) return { width: m.width, height: m.height, data: new Uint8ClampedArray(m.data) };
+  if (hi <= lo) return cloneMask(m);
   return levels(m, { inBlack: lo, inWhite: hi, outBlack: 0, outWhite: 255, gamma: 1 });
 }

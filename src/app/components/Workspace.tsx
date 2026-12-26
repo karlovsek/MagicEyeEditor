@@ -1,21 +1,30 @@
-import { useState, type DragEvent } from 'react';
+import { lazy, Suspense, useState, type DragEvent } from 'react';
 import { useStore } from '@/app/store';
 import { StereogramView } from '@/app/features/render/StereogramView';
 import { DrawCanvas } from '@/app/features/mask-draw/DrawCanvas';
-import { ObjViewport } from '@/app/features/mask-obj/ObjViewport';
 import { RoiEditor } from '@/app/features/mask-depth/RoiEditor';
 import { useDepthStore } from '@/app/features/mask-depth/depthStore';
-import { fileToRgba } from '@/app/lib/imageio';
+import { fileStem } from '@/app/lib/download';
+import { bytesToRgba } from '@/app/lib/imageio';
 import { maskFromRgba } from '@/core/mask/convert';
 import { isPng } from '@/core/png';
 import { readStereogramMetadata } from '@/core/stereogram';
 import { cn } from '@/app/lib/cn';
 import { MaskPreview } from './MaskPreview';
 
+// three.js is large; load it only when the 3D tool opens (see also ToolPanel).
+const ObjViewport = lazy(() => import('@/app/features/mask-obj/ObjViewport').then((m) => ({ default: m.ObjViewport })));
+
 function MaskArea({ tool }: { tool: string | null }) {
   const hasPhoto = useDepthStore((s) => s.image !== null);
   if (tool === 'draw') return <DrawCanvas />;
-  if (tool === 'obj') return <ObjViewport />;
+  if (tool === 'obj') {
+    return (
+      <Suspense fallback={<div className="min-w-0 flex-1" />}>
+        <ObjViewport />
+      </Suspense>
+    );
+  }
   if (tool === 'depth' && hasPhoto) return <RoiEditor />;
   return <MaskPreview />;
 }
@@ -43,8 +52,8 @@ export function Workspace() {
         return;
       }
     }
-    const rgba = await fileToRgba(new Blob([bytes as BlobPart], { type: file.type }));
-    setMask(maskFromRgba(rgba), { name: file.name.replace(/\.[^.]+$/, ''), source: 'import', params: null, id: null });
+    const rgba = await bytesToRgba(bytes, file.type);
+    setMask(maskFromRgba(rgba), { name: fileStem(file.name), source: 'import', params: null, id: null });
   };
 
   return (

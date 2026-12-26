@@ -1,11 +1,11 @@
-import { createMask, createRgba } from './create';
+import { cloneMask, cloneRgba, createMask, createRgba } from './create';
 import type { MaskBitmap, RgbaBitmap } from './types';
 
 export type FitMode = 'contain' | 'cover' | 'stretch';
 export type ResampleMethod = 'nearest' | 'bilinear';
 
 export function resizeMask(m: MaskBitmap, w: number, h: number, method: ResampleMethod = 'bilinear'): MaskBitmap {
-  if (w === m.width && h === m.height) return { width: w, height: h, data: new Uint8ClampedArray(m.data) };
+  if (w === m.width && h === m.height) return cloneMask(m);
   const out = createMask(w, h);
   const sx = m.width / w;
   const sy = m.height / h;
@@ -42,7 +42,7 @@ export function resizeMask(m: MaskBitmap, w: number, h: number, method: Resample
 }
 
 export function resizeRgba(img: RgbaBitmap, w: number, h: number): RgbaBitmap {
-  if (w === img.width && h === img.height) return { width: w, height: h, data: new Uint8ClampedArray(img.data) };
+  if (w === img.width && h === img.height) return cloneRgba(img);
   const out = createRgba(w, h);
   const sx = img.width / w;
   const sy = img.height / h;
@@ -87,7 +87,7 @@ export function blitMask(src: MaskBitmap, w: number, h: number, dx: number, dy: 
 }
 
 export function fitMask(m: MaskBitmap, w: number, h: number, mode: FitMode = 'contain', bg = 0): MaskBitmap {
-  if (m.width === w && m.height === h) return { width: w, height: h, data: new Uint8ClampedArray(m.data) };
+  if (m.width === w && m.height === h) return cloneMask(m);
   if (mode === 'stretch') return resizeMask(m, w, h);
   const scale = mode === 'contain' ? Math.min(w / m.width, h / m.height) : Math.max(w / m.width, h / m.height);
   const sw = Math.max(1, Math.round(m.width * scale));

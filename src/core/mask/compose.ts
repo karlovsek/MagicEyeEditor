@@ -1,3 +1,4 @@
+import { cloneMask } from './create';
 import type { MaskBitmap } from './types';
 
 export type ComposeMode = 'max' | 'min' | 'replace' | 'add' | 'subtract';
@@ -20,7 +21,7 @@ export interface ComposeOptions {
 
 /** Composes `layer` onto a copy of `base` at integer offset (dx, dy). Pixels outside the base are dropped. */
 export function compose(base: MaskBitmap, layer: MaskBitmap, o: ComposeOptions): MaskBitmap {
-  const out: MaskBitmap = { width: base.width, height: base.height, data: new Uint8ClampedArray(base.data) };
+  const out = cloneMask(base);
   const dx = Math.round(o.dx);
   const dy = Math.round(o.dy);
   const x0 = Math.max(0, dx);

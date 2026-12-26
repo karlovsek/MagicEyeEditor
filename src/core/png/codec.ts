@@ -1,6 +1,7 @@
 import { decode, encode } from 'fast-png';
 import type { MaskBitmap, RgbaBitmap } from '../mask/types';
-import { createMask, createRgba } from '../mask/create';
+import { maskFromRgba } from '../mask/convert';
+import { createRgba } from '../mask/create';
 
 export function encodeMaskPng(m: MaskBitmap): Uint8Array {
   return encode({
@@ -78,26 +79,7 @@ export function decodePngToRgba(bytes: Uint8Array): RgbaBitmap {
   return out;
 }
 
-/** Decodes a PNG to an 8-bit mask: gray channel directly, otherwise Rec. 601 luminance. */
+/** Decodes a PNG to an 8-bit mask (Rec. 601 luminance, which leaves gray images unchanged). */
 export function decodePngToMask(bytes: Uint8Array): MaskBitmap {
-  const png = decode(bytes);
-  const { width, height, channels } = png;
-  const is16 = png.depth === 16;
-  if (!png.palette && (channels === 1 || channels === 2)) {
-    const out = createMask(width, height);
-    const n = width * height;
-    for (let i = 0; i < n; i++) {
-      const v = png.data[i * channels];
-      out.data[i] = is16 ? v >> 8 : v;
-    }
-    return out;
-  }
-  const rgba = decodePngToRgba(bytes);
-  const out = createMask(width, height);
-  const n = width * height;
-  for (let i = 0; i < n; i++) {
-    const o = i * 4;
-    out.data[i] = Math.round(0.299 * rgba.data[o] + 0.587 * rgba.data[o + 1] + 0.114 * rgba.data[o + 2]);
-  }
-  return out;
+  return maskFromRgba(decodePngToRgba(bytes));
 }

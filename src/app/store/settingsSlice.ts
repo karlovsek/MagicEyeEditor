@@ -1,5 +1,5 @@
 import type { PresetRow } from '@/core/db';
-import { DEFAULT_PARAMS, type StereogramParams } from '@/core/stereogram';
+import { DEFAULT_PARAMS, withDefaultParams, type StereogramParams } from '@/core/stereogram';
 import { dbWorker } from '@/app/lib/workers';
 import type { Persistence } from '@/workers/sqlite.worker';
 import type { SliceCreator } from './types';
@@ -23,7 +23,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 export interface SettingsSlice {
   dbStatus: 'pending' | 'ready' | 'error';
   persistence: Persistence | null;
-  dbError: string | null;
   settings: AppSettings;
   presets: PresetRow[];
   initDb(): Promise<void>;
@@ -31,7 +30,6 @@ export interface SettingsSlice {
   refreshPresets(): Promise<void>;
   savePreset(name: string, id?: string): Promise<void>;
   deletePreset(id: string): Promise<void>;
-  applyPreset(params: Partial<StereogramParams>): void;
   resetLibrary(): Promise<void>;
 }
 
@@ -48,7 +46,6 @@ let paramsSaveTimer: ReturnType<typeof setTimeout> | null = null;
 export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) => ({
   dbStatus: 'pending',
   persistence: null,
-  dbError: null,
   settings: DEFAULT_SETTINGS,
   presets: [],
 
@@ -65,7 +62,7 @@ export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) 
       applyTheme(settings.theme);
       set({ dbStatus: 'ready', persistence, settings, presets });
       if (savedParams) {
-        set({ params: { ...DEFAULT_PARAMS, ...savedParams, randomDot: { ...DEFAULT_PARAMS.randomDot, ...savedParams.randomDot } } });
+        set({ params: withDefaultParams(savedParams) });
         get().requestPreview();
       }
       // Persist parameter changes from now on (debounced).
@@ -79,7 +76,7 @@ export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) 
       });
     } catch (e) {
       console.error('[settings] database init failed', e);
-      set({ dbStatus: 'error', dbError: e instanceof Error ? e.message : String(e) });
+      set({ dbStatus: 'error' });
     }
   },
 
@@ -110,10 +107,6 @@ export const createSettingsSlice: SliceCreator<SettingsSlice> = (set, get, api) 
   async deletePreset(id) {
     await dbWorker().presetsRemove(id);
     await get().refreshPresets();
-  },
-
-  applyPreset(params) {
-    get().setParams(params);
   },
 
   async resetLibrary() {

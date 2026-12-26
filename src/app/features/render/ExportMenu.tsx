@@ -15,6 +15,7 @@ import { depthToMask16 } from '@/core/depth';
 import { useStore } from '@/app/store';
 import { rgbaToBlob } from '@/app/lib/imageio';
 import { downloadBytes, timestampSlug } from '@/app/lib/download';
+import { errorMessage } from '@/app/lib/errors';
 import { useDepthStore } from '@/app/features/mask-depth/depthStore';
 
 const slug = (s: string) => s.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'export';
@@ -46,7 +47,7 @@ export function ExportMenu() {
     try {
       await fn();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : String(e));
+      setNotice(errorMessage(e));
     } finally {
       setBusy(null);
     }

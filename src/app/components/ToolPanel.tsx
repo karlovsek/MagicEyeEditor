@@ -1,11 +1,14 @@
+import { lazy, Suspense, type ComponentType } from 'react';
 import type { Tool } from '@/app/store';
 import { ScrollArea } from '@/app/components/ui';
 import { LibraryPanel } from '@/app/features/library/LibraryPanel';
 import { TextMaskPanel } from '@/app/features/mask-text/TextMaskPanel';
 import { DrawPanel } from '@/app/features/mask-draw/DrawPanel';
 import { FinishingPanel } from '@/app/features/finishing/FinishingPanel';
-import { ObjPanel } from '@/app/features/mask-obj/ObjPanel';
 import { DepthPanel } from '@/app/features/mask-depth/DepthPanel';
+
+// three.js is large; load it only when the 3D tool opens (see also Workspace).
+const ObjPanel = lazy(() => import('@/app/features/mask-obj/ObjPanel').then((m) => ({ default: m.ObjPanel })));
 
 const TITLES: Record<Tool, { title: string; blurb: string }> = {
   library: { title: 'Library', blurb: 'Patterns and masks you can reuse.' },
@@ -16,7 +19,7 @@ const TITLES: Record<Tool, { title: string; blurb: string }> = {
   finishing: { title: 'Finishing', blurb: 'Levels, edges and layers, then save or export.' },
 };
 
-const BODIES: Record<Tool, () => React.JSX.Element> = {
+const BODIES: Record<Tool, ComponentType> = {
   library: LibraryPanel,
   text: TextMaskPanel,
   draw: DrawPanel,
@@ -35,7 +38,9 @@ export function ToolPanel({ tool }: { tool: Tool }) {
         <p className="text-xs text-muted">{blurb}</p>
       </div>
       <ScrollArea className="min-h-0 flex-1">
-        <Body />
+        <Suspense fallback={null}>
+          <Body />
+        </Suspense>
       </ScrollArea>
     </>
   );

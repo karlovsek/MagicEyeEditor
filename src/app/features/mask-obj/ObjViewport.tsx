@@ -41,7 +41,7 @@ export function ObjViewport() {
 
   return (
     <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm border border-line bg-panel">
-      <Canvas dpr={[1, 2]} gl={{ antialias: true, preserveDrawingBuffer: false }}>
+      <Canvas frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, preserveDrawingBuffer: false }}>
         {kind === 'perspective' ? (
           <PerspectiveCamera makeDefault position={[0, 0.6, 2.4]} fov={40} near={0.1} far={50} />
         ) : (
